@@ -1,0 +1,8 @@
+image: 192.168.150.1:5050/margo/platform/otel-collector:0.115.1
+# Collector configuration rendered by the Margo WFM. Exporters are not
+# pre-configured: data leaves the device only when the end user enables export.
+config: ""
+revision: ""
+deviceId: ""
+# Pods in namespaces with this prefix get the OTLP variables injected.
+workloadNamespacePrefix: margo-

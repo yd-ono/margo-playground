@@ -1,0 +1,7 @@
+services:
+  cache:
+    image: ${REGISTRY}/margo/images/redis:7
+    restart: always
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "${DB_PORT:-6380}:6379"

@@ -1,0 +1,12 @@
+FROM docker.io/library/golang:1.24 AS build
+WORKDIR /src
+COPY src/go.mod src/go.sum ./
+RUN go mod download
+COPY src/ .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/margo-demo-app ./cmd/margo-demo-app
+
+FROM registry.access.redhat.com/ubi9/ubi-micro
+COPY --from=build /out/margo-demo-app /margo-demo-app
+USER 1001
+EXPOSE 8080
+ENTRYPOINT ["/margo-demo-app"]

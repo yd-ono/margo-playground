@@ -1,0 +1,125 @@
+package gateway
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Event is one record of interface traffic shown in the UI "Interface monitor".
+type Event struct {
+	Seq      uint64    `json:"seq"`
+	Time     time.Time `json:"time"`
+	Channel  string    `json:"channel"` // margo-wm | mis | flightctl | registry | north | gateway
+	Client   string    `json:"client,omitempty"`
+	Method   string    `json:"method,omitempty"`
+	Path     string    `json:"path,omitempty"`
+	Status   int       `json:"status,omitempty"`
+	Summary  string    `json:"summary,omitempty"`
+	Request  string    `json:"request,omitempty"`
+	Response string    `json:"response,omitempty"`
+	Headers  string    `json:"headers,omitempty"`
+}
+
+type EventLog struct {
+	mu   sync.Mutex
+	seq  uint64
+	buf  []Event
+	size int
+}
+
+func NewEventLog(n int) *EventLog { return &EventLog{size: n} }
+
+func (l *EventLog) Add(e Event) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.seq++
+	e.Seq = l.seq
+	if e.Time.IsZero() {
+		e.Time = time.Now()
+	}
+	l.buf = append(l.buf, e)
+	if len(l.buf) > l.size {
+		l.buf = l.buf[len(l.buf)-l.size:]
+	}
+}
+
+// Clear drops buffered events (sequence numbers keep increasing).
+func (l *EventLog) Clear() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.buf = nil
+}
+
+func (l *EventLog) Since(seq uint64, channel string, limit int) []Event {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := []Event{}
+	for _, e := range l.buf {
+		if e.Seq > seq && (channel == "" || strings.Contains(channel, e.Channel)) {
+			out = append(out, e)
+		}
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[len(out)-limit:]
+	}
+	return out
+}
+
+// blobCache stores content-addressed blobs (bundles, resources) on disk.
+type blobCache struct {
+	dir string
+	mu  sync.Mutex
+}
+
+func newBlobCache(dir string) *blobCache {
+	_ = os.MkdirAll(dir, 0o700)
+	return &blobCache{dir: dir}
+}
+
+func (b *blobCache) path(d string) string {
+	return filepath.Join(b.dir, strings.ReplaceAll(d, ":", "_"))
+}
+
+func (b *blobCache) Put(d string, data []byte) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	p := b.path(d)
+	if _, err := os.Stat(p); err == nil {
+		return
+	}
+	_ = os.WriteFile(p, data, 0o600)
+}
+
+func (b *blobCache) Get(d string) ([]byte, bool) {
+	data, err := os.ReadFile(b.path(d))
+	return data, err == nil
+}
+
+// rateLimiter is a per-client fixed-window limiter used to demonstrate the
+// 429 Too Many Requests retry semantics.
+type rateLimiter struct {
+	mu     sync.Mutex
+	window time.Time
+	counts map[string]int
+}
+
+func newRateLimiter() *rateLimiter { return &rateLimiter{counts: map[string]int{}} }
+
+// Allow returns (allowed, secondsUntilReset).
+func (r *rateLimiter) Allow(client string, perMinute int) (bool, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	if now.Sub(r.window) >= time.Minute {
+		r.window = now.Truncate(time.Minute)
+		r.counts = map[string]int{}
+	}
+	r.counts[client]++
+	if perMinute > 0 && r.counts[client] > perMinute {
+		return false, int(time.Minute-now.Sub(r.window))/int(time.Second) + 1
+	}
+	return true, 0
+}

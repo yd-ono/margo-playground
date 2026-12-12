@@ -1,0 +1,15 @@
+services:
+  web:
+    image: ${REGISTRY}/margo/images/demo-app:1.0.0
+    restart: always
+    ports:
+      - "${HOST_PORT:-8081}:8080"
+    environment:
+      APP_TITLE: "Hello World (Margo)"
+      APP_SUBTITLE: "Deployment ${MARGO_DEPLOYMENT_ID}"
+      APP_GREETING: "${APP_GREETING:-Hello}"
+      APP_ADDRESSEE: "${APP_ADDRESSEE:-World}"
+      APP_COLOR: "${APP_COLOR:-#ee0000}"
+      MARGO_DEPLOYMENT_ID: "${MARGO_DEPLOYMENT_ID}"
+      MARGO_COMPONENT: "hello-web"
+      MARGO_APPLICATION_ID: "com-margo-demo-hello-world"

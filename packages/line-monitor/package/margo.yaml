@@ -1,0 +1,235 @@
+apiVersion: v1
+id: com-margo-demo-line-monitor
+metadata:
+  name: Line Monitor
+  description: Production line monitoring with a time-series cache, deployable as Compose or Helm.
+  version: "2.1.0"
+  catalog:
+    application:
+      icon: ./resources/icon.svg
+      tagline: Real-time OEE dashboard for packaging lines, on Compose or Kubernetes.
+      descriptionFile: ./resources/description.md
+      releaseNotes: ./resources/release-notes.md
+      licenseFile: ./resources/license.md
+      site: https://margo.org
+      tags: ["monitoring", "oee", "multi-component"]
+    author:
+      - name: Kaizen Analytics App Team
+        email: apps@kaizen-analytics.example
+    organization:
+      - name: Kaizen Analytics (fictional vendor)
+        site: https://kaizen-analytics.example
+deploymentProfiles:
+  - key: margo.org/deployment/compose
+    id: line-monitor-compose
+    description: Two Compose components installed in order (cache first, then the dashboard). Needs 1 GiB of memory and 2 GiB of storage.
+    x-margo-demo-device-extensions:
+      restartPolicy: always
+    components:
+      - name: monitor-db
+        properties:
+          repository: oci://${REGISTRY}/margo/components/monitor-db
+          revision: 2.1.0
+          wait: true
+          timeout: 4m0s
+      - name: monitor-web
+        properties:
+          repository: oci://${REGISTRY}/margo/components/monitor-web
+          revision: 2.1.0
+          wait: true
+          timeout: 4m0s
+        x-margo-demo-device-extensions:
+          healthPath: /healthz
+    placementConstraints:
+      - matchExpressions:
+          - key: margo.org/resource/memory
+            property: /available
+            operator: GtEq
+            values: [1]
+          - key: margo.org/resource/storage
+            property: /available
+            operator: GtEq
+            values: [2]
+          - key: margo.org/services
+            property: /otelCollector
+            operator: In
+            values: [true]
+  - key: margo.org/deployment/helm
+    id: line-monitor-helm
+    description: Helm chart (Chart API v2) for Kubernetes-enabled devices with at least 2 CPU cores.
+    components:
+      - name: line-monitor
+        properties:
+          repository: oci://${REGISTRY}/margo/charts/line-monitor
+          revision: 2.1.0
+          wait: true
+          timeout: 6m0s
+    placementConstraints:
+      - matchExpressions:
+          - key: margo.org/resource/cpu
+            property: /cpus
+            operator: ContainsAll
+            itemSelector:
+              matchExpressions:
+                - property: /cores
+                  operator: GtEq
+                  values: [2]
+parameters:
+  plantId:
+    targets:
+      - pointer: APP_PLANT_ID
+        components: ["monitor-web"]
+      - pointer: settings.plantId
+        components: ["line-monitor"]
+  siteId:
+    targets:
+      - pointer: SITE_ID
+        components: ["monitor-web"]
+      - pointer: settings.siteId
+        components: ["line-monitor"]
+  pollFrequency:
+    value: 60
+    targets:
+      - pointer: POLL_FREQUENCY
+        components: ["monitor-web", "monitor-db"]
+      - pointer: settings.pollFrequency
+        components: ["line-monitor"]
+  mode:
+    value: oee
+    targets:
+      - pointer: APP_MODE
+        components: ["monitor-web"]
+      - pointer: settings.mode
+        components: ["line-monitor"]
+  enableAlerts:
+    value: true
+    targets:
+      - pointer: APP_ALERTS
+        components: ["monitor-web"]
+      - pointer: settings.alerts.enabled
+        components: ["line-monitor"]
+  alertChannels:
+    targets:
+      - pointer: APP_ALERT_CHANNELS
+        components: ["monitor-web"]
+      - pointer: settings.alerts.channels
+        components: ["line-monitor"]
+  cpuLimit:
+    value: 0.5
+    targets:
+      - pointer: resources.limits.cpu
+        components: ["line-monitor"]
+  webPort:
+    value: 8082
+    targets:
+      - pointer: WEB_PORT
+        components: ["monitor-web"]
+  nodePort:
+    value: 30082
+    targets:
+      - pointer: service.nodePort
+        components: ["line-monitor"]
+  dbPort:
+    value: 6380
+    targets:
+      - pointer: DB_PORT
+        components: ["monitor-db", "monitor-web"]
+configuration:
+  sections:
+    - name: Site
+      settings:
+        - parameter: plantId
+          name: Plant ID
+          description: Identifier of the plant (cannot be changed after installation).
+          immutable: true
+          schema: plantId
+        - parameter: siteId
+          name: Site ID
+          description: Optional site identifier, e.g. SID-123-ABC.
+          schema: optionalSite
+    - name: Monitoring
+      settings:
+        - parameter: pollFrequency
+          name: Poll frequency (s)
+          description: How often the service polls the line PLCs, in seconds.
+          schema: pollRange
+        - parameter: mode
+          name: Dashboard mode
+          description: Metric family shown on the dashboard.
+          schema: modes
+        - parameter: enableAlerts
+          name: Enable alerts
+          description: Raise alerts when OEE drops.
+          schema: bool
+        - parameter: alertChannels
+          name: Alert channels
+          description: Where alerts are sent (multi-select, optional).
+          schema: channels
+    - name: Resources
+      settings:
+        - parameter: cpuLimit
+          name: CPU limit (cores)
+          description: Kubernetes CPU limit (Helm profile only), one decimal place.
+          schema: cpuRange
+        - parameter: webPort
+          name: Dashboard port
+          description: Host port of the dashboard (Compose profile).
+          immutable: true
+          schema: port
+        - parameter: nodePort
+          name: Dashboard NodePort
+          description: Kubernetes NodePort of the dashboard (Helm profile).
+          immutable: true
+          schema: nodePortRange
+        - parameter: dbPort
+          name: Cache port
+          description: Host port of the cache (Compose profile).
+          immutable: true
+          schema: port
+  schema:
+    - name: plantId
+      dataType: string
+      minLength: 3
+      maxLength: 20
+      regexMatch: ^[A-Z]{2,4}-[0-9]{2,6}$
+      allowEmpty: false
+    - name: optionalSite
+      dataType: string
+      minLength: 5
+      regexMatch: ^SID-[0-9]{3}-[A-Z]{3}$
+      allowEmpty: true
+    - name: pollRange
+      dataType: integer
+      minValue: 30
+      maxValue: 360
+      allowEmpty: false
+    - name: modes
+      dataType: string
+      options: ["oee", "throughput", "quality"]
+      allowEmpty: false
+    - name: bool
+      dataType: boolean
+      allowEmpty: false
+    - name: channels
+      dataType: array[string]
+      multiselect: true
+      options: ["email", "sms", "andon"]
+      allowEmpty: true
+    - name: cpuRange
+      dataType: double
+      minValue: 0.1
+      maxValue: 4
+      maxPrecision: 1
+      allowEmpty: false
+    - name: port
+      dataType: integer
+      minValue: 1024
+      maxValue: 29999
+      allowEmpty: false
+    - name: nodePortRange
+      dataType: integer
+      minValue: 30000
+      maxValue: 32767
+      allowEmpty: false
+x-margo-demo-wfm-extensions:
+  featured: true

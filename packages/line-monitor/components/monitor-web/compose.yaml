@@ -1,0 +1,18 @@
+services:
+  dashboard:
+    image: ${REGISTRY}/margo/images/demo-app:1.0.0
+    restart: always
+    env_file: [config/monitor.env]
+    ports:
+      - "${WEB_PORT:-8082}:8080"
+    environment:
+      APP_PLANT_ID: "${APP_PLANT_ID}"
+      SITE_ID: "${SITE_ID:-}"
+      POLL_FREQUENCY: "${POLL_FREQUENCY:-60}"
+      APP_MODE: "${APP_MODE:-oee}"
+      APP_ALERTS: "${APP_ALERTS:-true}"
+      APP_ALERT_CHANNELS: "${APP_ALERT_CHANNELS:-}"
+      REDIS_ADDR: "host.containers.internal:${DB_PORT:-6380}"
+      MARGO_DEPLOYMENT_ID: "${MARGO_DEPLOYMENT_ID}"
+      MARGO_COMPONENT: "monitor-web"
+      MARGO_APPLICATION_ID: "com-margo-demo-line-monitor"

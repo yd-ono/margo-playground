@@ -1,0 +1,97 @@
+apiVersion: v1
+id: com-margo-demo-vision-inspector
+metadata:
+  name: Vision Inspector
+  description: Visual quality inspection that requires a camera peripheral.
+  version: "1.0.0"
+  catalog:
+    application:
+      icon: ./resources/icon.svg
+      tagline: Camera-based defect detection at the edge.
+      descriptionFile: ./resources/description.md
+      releaseNotes: ./resources/release-notes.md
+      licenseFile: ./resources/license.md
+      site: https://margo.org
+      tags: ["quality", "vision", "placement-constraints"]
+    author:
+      - name: OptiSense Vision App Team
+        email: apps@optisense.example
+    organization:
+      - name: OptiSense Vision (fictional vendor)
+        site: https://optisense.example
+deploymentProfiles:
+  - key: margo.org/deployment/compose
+    id: vision-inspector-compose
+    description: Requires a camera peripheral (any manufacturer) and an Ethernet interface; can run on a see-thru gateway's child device.
+    components:
+      - name: inspector
+        properties:
+          repository: oci://${REGISTRY}/margo/components/inspector
+          revision: 1.0.0
+          wait: true
+          timeout: 3m0s
+    placementConstraints:
+      - matchExpressions:
+          - key: margo.org/peripherals
+            property: /peripherals
+            operator: ContainsAll
+            itemSelector:
+              matchExpressions:
+                - property: /type
+                  operator: In
+                  values: ["camera"]
+          - key: margo.org/interfaces
+            property: /interfaces
+            operator: ContainsAny
+            itemSelector:
+              matchExpressions:
+                - property: /type
+                  operator: In
+                  values: ["ethernet"]
+parameters:
+  sensitivity:
+    value: 0.8
+    targets:
+      - pointer: APP_SENSITIVITY
+        components: ["inspector"]
+  station:
+    value: Station-1
+    targets:
+      - pointer: APP_ADDRESSEE
+        components: ["inspector"]
+  inspectorPort:
+    value: 8083
+    targets:
+      - pointer: HOST_PORT
+        components: ["inspector"]
+configuration:
+  sections:
+    - name: Inspection
+      settings:
+        - parameter: station
+          name: Station name
+          schema: text
+        - parameter: sensitivity
+          name: Detection sensitivity
+          description: 0.0 – 1.0 with at most two decimals.
+          schema: sensitivity
+        - parameter: inspectorPort
+          name: Host port
+          immutable: true
+          schema: port
+  schema:
+    - name: text
+      dataType: string
+      maxLength: 30
+      allowEmpty: false
+    - name: sensitivity
+      dataType: double
+      minValue: 0
+      maxValue: 1
+      maxPrecision: 2
+      allowEmpty: false
+    - name: port
+      dataType: integer
+      minValue: 1024
+      maxValue: 29999
+      allowEmpty: false

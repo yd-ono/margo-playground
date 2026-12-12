@@ -1,0 +1,20 @@
+FROM docker.io/library/golang:1.24 AS build
+WORKDIR /src
+COPY src/go.mod src/go.sum ./
+RUN go mod download
+COPY src/ .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/margo-wfm-client ./cmd/margo-wfm-client
+RUN curl -sLo /out/kubectl https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kubectl && chmod +x /out/kubectl && \
+    curl -sL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz -C /tmp && install -m 0755 /tmp/linux-amd64/helm /out/helm
+
+FROM registry.fedoraproject.org/fedora-minimal:44
+ARG FEDORA_MIRROR=https://ftp.riken.jp/Linux/fedora
+RUN sed -i -e 's|^metalink=|#metalink=|' -e "s|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|" /etc/yum.repos.d/*.repo && \
+    microdnf install -y --disablerepo=fedora-cisco-openh264 podman-remote podman-compose ca-certificates && microdnf clean all && \
+    ln -sf /usr/bin/podman-remote /usr/local/bin/podman
+COPY --from=build /out/margo-wfm-client /usr/local/bin/margo-wfm-client
+COPY --from=build /out/kubectl /usr/local/bin/kubectl
+COPY --from=build /out/helm /usr/local/bin/helm
+ENV CONTAINER_HOST=unix:///run/podman/podman.sock
+LABEL org.opencontainers.image.title="Margo WFM Client"
+ENTRYPOINT ["/usr/local/bin/margo-wfm-client"]

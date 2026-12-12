@@ -1,0 +1,15 @@
+image: ${REGISTRY}/margo/images/demo-app:1.0.0
+redisImage: ${REGISTRY}/margo/images/redis:7
+settings:
+  plantId: ""
+  siteId: ""
+  pollFrequency: 60
+  mode: oee
+  alerts:
+    enabled: true
+    channels: []
+resources:
+  limits:
+    cpu: 0.5
+service:
+  nodePort: 30082

@@ -1,0 +1,104 @@
+apiVersion: v1
+id: com-margo-demo-hello-world
+metadata:
+  name: Hello World
+  description: A minimal Margo application deployed as a Compose component.
+  version: "1.0.0"
+  catalog:
+    application:
+      icon: ./resources/icon.svg
+      tagline: Greets the plant floor — the smallest possible Margo workload.
+      descriptionFile: ./resources/description.md
+      releaseNotes: ./resources/release-notes.md
+      licenseFile: ./resources/license.md
+      site: https://margo.org
+      tags: ["demo", "getting-started"]
+    author:
+      - name: Margo Connect Japan User Group
+        email: demo@margo.demo
+    organization:
+      - name: Margo Demo Applications
+        site: https://margo.org
+deploymentProfiles:
+  - key: margo.org/deployment/compose
+    id: hello-world-compose
+    description: Single container web page. Requires an amd64 or arm64 CPU and 0.5 GiB of memory.
+    components:
+      - name: hello-web
+        properties:
+          repository: oci://${REGISTRY}/margo/components/hello-web
+          revision: 1.0.0
+          wait: true
+          timeout: 3m0s
+    placementConstraints:
+      - matchExpressions:
+          - key: margo.org/resource/cpu
+            property: /cpus
+            operator: ContainsAny
+            itemSelector:
+              matchExpressions:
+                - property: /architecture
+                  operator: In
+                  values: ["amd64", "arm64"]
+          - key: margo.org/resource/memory
+            property: /available
+            operator: GtEq
+            values: [0.5]
+parameters:
+  greeting:
+    value: Hello
+    targets:
+      - pointer: APP_GREETING
+        components: ["hello-web"]
+  addressee:
+    value: Margo
+    targets:
+      - pointer: APP_ADDRESSEE
+        components: ["hello-web"]
+  color:
+    value: "#ee0000"
+    targets:
+      - pointer: APP_COLOR
+        components: ["hello-web"]
+  hostPort:
+    value: 8081
+    targets:
+      - pointer: HOST_PORT
+        components: ["hello-web"]
+configuration:
+  sections:
+    - name: General Settings
+      settings:
+        - parameter: greeting
+          name: Greeting
+          description: The greeting to use.
+          schema: requireText
+        - parameter: addressee
+          name: Greeting Addressee
+          description: The person, or group, the greeting addresses.
+          schema: requireText
+        - parameter: color
+          name: Banner color
+          description: Header color of the web page.
+          schema: color
+    - name: Networking
+      settings:
+        - parameter: hostPort
+          name: Host port
+          description: Port published on the device.
+          immutable: true
+          schema: port
+  schema:
+    - name: requireText
+      dataType: string
+      maxLength: 45
+      allowEmpty: false
+    - name: color
+      dataType: string
+      allowEmpty: false
+      options: ["#ee0000", "#0066cc", "#3e8635", "#f0ab00"]
+    - name: port
+      dataType: integer
+      minValue: 1024
+      maxValue: 65535
+      allowEmpty: false

@@ -1,0 +1,15 @@
+FROM docker.io/library/golang:1.24 AS build
+WORKDIR /src
+COPY src/go.mod src/go.sum ./
+RUN go mod download
+COPY src/ .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/margo-gateway ./cmd/margo-gateway && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/margo-device-sim ./cmd/margo-device-sim
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal
+COPY --from=build /out/margo-gateway /out/margo-device-sim /usr/local/bin/
+LABEL org.opencontainers.image.title="Margo WFM Gateway" \
+      org.opencontainers.image.description="North-bound: Margo specification; south-bound: flightctl"
+EXPOSE 8443 9443 8080 8090
+ENTRYPOINT ["/usr/local/bin/margo-gateway"]
+CMD ["serve"]

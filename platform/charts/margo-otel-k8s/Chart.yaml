@@ -1,0 +1,10 @@
+apiVersion: v2
+name: margo-otel-k8s
+description: >-
+  Device-owner OpenTelemetry collector for Kubernetes (MicroShift) workload
+  hosting devices: Kubernetes Cluster, Kubernetes Events and Kubelet Stats
+  receivers, Kubernetes Attributes processor, OTLP receiver, and injection of
+  the OTLP connection variables into every Margo workload container.
+type: application
+version: 0.1.1
+appVersion: "0.115.1"
