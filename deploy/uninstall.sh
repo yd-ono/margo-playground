@@ -107,6 +107,7 @@ if $VMS; then
   sudo rm -f /var/lib/libvirt/images/margo/margo-*.qcow2 /var/lib/libvirt/images/margo/margo-*-seed.iso
 fi
 sudo rm -f "${STATE_DIR}/mode"
+"$(dirname "$0")/autostart.sh" disable   # nothing left to start at boot
 if $PURGE; then
   sudo rm -rf "$STATE_DIR" /etc/containers/networks/margo-edge-direct.json
   sudo podman network rm -f "$PODMAN_NET" >/dev/null 2>&1

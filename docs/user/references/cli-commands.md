@@ -24,6 +24,7 @@
 | [`deploy/50-edge-vms.sh`](#deploy50-edge-vmssh) | `[VM名...]` | エッジ VM を作る |
 | [`deploy/60-standalone-devices.sh`](#deploy60-standalone-devicessh) | `--update`、`[VM名...]` | VM に Margo 管理クライアントを入れる（standalone） |
 | [`deploy/70-ztp-device.sh`](#deploy70-ztp-devicesh) | `--claim`、`--site`、`--line`、`[VM名]` | ゼロタッチ登録の VM を作る（standalone） |
+| [`deploy/autostart.sh`](#deployautostartsh) | `enable`、`disable`、`status`、`--mode`、`--no-vms` | ホストの再起動後にデモを自動で起動する |
 | [`margo-gateway`](#margo-gateway) | `serve`、`init-pki`、`publish`、`push-compose`、`factory` | Gateway 本体と、パッケージ公開・証明書の基盤・メーカー役の道具 |
 | [`margo-wfm-client`](#margo-wfm-client) | `-config` | デバイス側の Margo 管理クライアント（standalone） |
 | [`margo-device-sim`](#margo-device-sim) | なし（環境変数） | デバイスシミュレーター（standalone） |
@@ -43,8 +44,9 @@ flowchart LR
   mode --> v["50-edge-vms.sh<br/>エッジ VM"]
   v --> s{"standalone モード"}
   s -->|"はい"| sd["60-standalone-devices.sh<br/>管理クライアント"]
-  s -->|"いいえ"| done(["完成"])
-  sd --> done
+  s -->|"いいえ"| auto["autostart.sh<br/>自動起動の登録"]
+  sd --> auto
+  auto --> done(["完成"])
 ```
 
 モードによって、途中の 2 か所が分かれます。flightctl モードでは flightctl のコントロールプレーンを先に作り、standalone モードでは最後に各 VM へ管理クライアントを入れます。`70-ztp-device.sh` は `up.sh` に含まれないので、ゼロタッチ登録を試すときに別に実行します。
@@ -77,6 +79,8 @@ MARGO_MODE=flightctl deploy/up.sh [VM名...]
 
 止まるのは 2 つの場合です。`MARGO_MODE` が `standalone` / `flightctl` 以外なら、`MARGO_MODE must be standalone or flightctl` と表示して止まります。別のモードがインストール済みなら、先に `deploy/uninstall.sh` を実行するよう案内します。
 
+最後に `deploy/autostart.sh enable` を呼び、ホストを再起動してもデモが立ち上がるようにします。
+
 ## deploy/down.sh
 
 デモのコンテナを止めて削除します。
@@ -89,7 +93,7 @@ deploy/down.sh [--vms] [--purge]
 
 `--vms` を付けると、加えて `margo-` で始まる VM と、そのディスク・シードイメージも削除します。`--purge` は、`--vms` の内容に加えて次のものを削除します。flightctl の DB ボリューム、`.state` ディレクトリ全体、`margo-edge-direct` のネットワーク定義、podman ネットワーク `margo-net`、libvirt ネットワーク `margo-edge` です。
 
-`down.sh` と `uninstall.sh` は似ていますが、目的が違います。`down.sh` は Gateway に撤去を頼まないので、デバイス上のワークロードと管理クライアントはそのまま残ります。Margo 層のコンテナは消しますが、データは `--purge` まで残ります。`.state/mode` も `--purge` まで残ります。つまり、一時的に止めるためのコマンドです。
+`down.sh` と `uninstall.sh` は似ていますが、目的が違います。`down.sh` は Gateway に撤去を頼まないので、デバイス上のワークロードと管理クライアントはそのまま残ります。Margo 層のコンテナは消しますが、データは `--purge` まで残ります。`.state/mode` も `--purge` まで残ります。つまり、一時的に止めるためのコマンドです。自動起動の登録は外します（`deploy/autostart.sh disable`）。
 
 一方で `uninstall.sh` は、デバイス上のワークロードと管理クライアントも消します。`--vms` がなければ、SSH で入って片付けます。Margo 層（レジストリ、UI、証明書の基盤、カタログ）は既定で残し、`--all` を付けたときだけコンテナも消します。`.state/mode` は消します。モードを切り替えるときや、きれいに撤去したいときは、こちらを使います。
 
@@ -132,7 +136,7 @@ flowchart TD
    - Margo のコンテナ、Compose のマニフェスト、`margo-` で始まる Kubernetes 名前空間
    - `/etc/margo`、`/var/lib/margo`、`/etc/containers/containers.conf.d/50-margo-otel.conf`
 3. `margo-gateway` を削除します（状態データは残ります）。standalone モードでは `margo-device-sim` と `.state/margo/sim` も削除します。flightctl モードでは flightctl のコンテナ、DB ボリューム、`.state/flightctl`、firewalld で開けた `7443` / `3443` も削除します。
-4. `.state/mode` を削除します。
+4. `.state/mode` を削除し、自動起動の登録を外します（`deploy/autostart.sh disable`）。
 
 最初にデモのリセットでデプロイを外すのは、デバイスが自分でワークロードを片付ける時間を取るためです。
 
@@ -245,6 +249,31 @@ sequenceDiagram
 4. `50-edge-vms.sh <VM>` で VM を作ります。
 
 `MARGO_MODE` が `standalone` でないとき、VM 名が `MARGO_ZTP_VMS` にないとき、`margo-<VM>` がすでにあるときは、エラーで止まります。
+
+## deploy/autostart.sh
+
+ホストの OS を再起動したあとも、デモが自動で立ち上がるようにします。`deploy/up.sh` が最後に呼ぶので、ふだんは自分で実行する必要はありません。
+
+```console
+deploy/autostart.sh [enable] [--mode standalone|flightctl] [--no-vms]
+deploy/autostart.sh disable
+deploy/autostart.sh status
+```
+
+`enable`（既定）は、systemd のサービス `margo-demo.service` を登録して有効にします。起動するモードは `.state/mode` に記録されたモードです。記録がなければ flightctl モードになり、`--mode` で明示することもできます。
+
+podman の `--restart=always` だけでは、ホストの再起動後にコンテナは立ち上がりません。それを担う `podman-restart.service` はこのホストで無効で、有効にすると同居するほかのデモのコンテナまで起動してしまいます。そこで、`margo-` で始まるものだけを依存の順に起動する専用のサービスを用意しました。起動の順番は次のとおりです。
+
+1. libvirt のネットワーク `margo-edge` を起動し、ブリッジ `virbr-margo` ができるのを待ちます。Gateway のネットワーク `margo-edge-direct` がこのブリッジの上にあるからです。
+2. flightctl モードでは、DB と KV を起動し、PostgreSQL の応答を待ってから、API、worker、delta-worker、periodic を起動します。
+3. Margo 層のレジストリ、中央コレクター、Prometheus、Gateway を起動します。standalone モードではデバイスシミュレーターも起動し、最後に UI を起動します。
+4. Gateway の応答を待ってから、`margo-` で始まるエッジ VM を起動します。サーバーが先に立っているので、エージェントや管理クライアントはすぐにつながります。
+
+VM は libvirt の自動起動ではなく、このサービスが起動します。そのため `enable` は、`margo-` で始まる VM の libvirt 自動起動を外します。`--no-vms` を付けると、コンテナだけを起動します。
+
+起動の本体は `/usr/local/libexec/margo-demo/start.sh`、設定は `/etc/margo-demo/autostart.env` に置きます。SELinux のもとで systemd がホームディレクトリのスクリプトを実行できないので、リポジトリの `deploy/margo-autostart.sh` をコピーしています。`systemctl stop margo-demo` を実行すると、コンテナを逆の順に止めます（VM は止めません）。
+
+`disable` はサービスと関連ファイルを削除します。`deploy/uninstall.sh` と `deploy/down.sh` が呼ぶので、撤去したあとに起動を試みることはありません。`status` は、有効かどうか、設定、今回の起動のログを表示します。
 
 ## margo-gateway
 

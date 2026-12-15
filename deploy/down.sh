@@ -12,6 +12,7 @@ for a in "$@"; do
       sudo rm -f /var/lib/libvirt/images/margo/margo-*.qcow2 /var/lib/libvirt/images/margo/margo-*-seed.iso ;;
   esac
 done
+"$(dirname "$0")/autostart.sh" disable   # containers are removed: do not start at boot
 for c in margo-ui margo-device-sim margo-gateway margo-prometheus margo-otel-central margo-registry margo-flightctl-periodic \
          margo-flightctl-delta-worker margo-flightctl-worker margo-flightctl-api margo-flightctl-kv margo-flightctl-db; do
   sudo podman rm -f "$c" >/dev/null 2>&1 && log "removed container $c"

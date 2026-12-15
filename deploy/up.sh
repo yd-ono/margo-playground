@@ -3,6 +3,7 @@
 #   deploy/up.sh                       standalone mode (default): Margo only
 #   MARGO_MODE=flightctl deploy/up.sh  Margo gateway on top of flightctl
 # To switch modes, run deploy/uninstall.sh first.
+# The demo is registered to start at boot (deploy/autostart.sh; disable with deploy/autostart.sh disable).
 set -euo pipefail
 D="$(dirname "$0")"
 source "$D/env.sh"
@@ -18,4 +19,5 @@ log "deployment mode: $MARGO_MODE"
 echo "$MARGO_MODE" | sudo tee "${STATE_DIR}/mode" >/dev/null
 "$D/50-edge-vms.sh" "$@"
 [ "$MARGO_MODE" = standalone ] && "$D/60-standalone-devices.sh" "$@"
+"$D/autostart.sh" enable --mode "$MARGO_MODE"   # start again after a host reboot
 log "Demo ready ($MARGO_MODE mode). Open http://$(hostname -I | awk '{print $1}'):${PORT_UI}"
