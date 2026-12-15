@@ -1,6 +1,6 @@
 import { openReset } from './reset.js';
 import { html, nothing } from 'lit';
-import { api, state, toast, errorText, ago, fmtTime, json, code, go, empty, pageHeader, specNote, spark, isFctl, env, confirmBox } from '../lib.js';
+import { api, state, toast, errorText, ago, fmtTime, json, code, go, empty, pageHeader, specNote, spark, isFctl, byMode, env, confirmBox } from '../lib.js';
 import { tr } from '../i18n.js';
 
 // ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@ export const observabilityPage = {
           return html`<tr><td><a href=${'#/devices/' + d.clientId}><b>${d.clientId}</b></a></td>
             <td class="small">${tr('ホスト（CPU・メモリ・コンテナ・アプリ）', 'host (hostmetrics, podman, OTLP)')}${k8s ? html`<br><rh-tag color="purple" compact>MicroShift</rh-tag> ${tr('クラスタ内（Kubernetes の状態・イベント・Pod の使用量）', 'in-cluster (k8s_cluster, k8s_events, kubeletstats, k8sattributes)')}` : nothing}</td>
             <td>${otel === undefined ? '—' : otel ? html`<rh-tag color="green" compact>true</rh-tag>` : html`<rh-tag color="red" compact>false</rh-tag>`}</td>
-            <td><rh-switch ?checked=${d.observabilityExport} @change=${async e => { await api(`/clients/${d.clientId}/observability`, { method: 'POST', body: { export: e.target.checked } }); toast(tr('コレクターの設定を flightctl で届けました', 'Collector configuration delivered via flightctl')); refresh(); }}></rh-switch></td></tr>`;
+            <td><rh-switch ?checked=${d.observabilityExport} @change=${async e => { await api(`/clients/${d.clientId}/observability`, { method: 'POST', body: { export: e.target.checked } }); toast(byMode(tr('コレクターの設定を flightctl で届けました', 'Collector configuration delivered via flightctl'), tr('コレクターの設定を配布しました（Margo クライアントが次の確認で受け取ります）', 'Collector configuration delivered (the management client picks it up at its next poll)'))); refresh(); }}></rh-switch></td></tr>`;
         })}</tbody></table></div>
       <h3>${tr('ホストとコンテナ', 'Host and containers')}</h3>
       <div class="grid cols-2">
