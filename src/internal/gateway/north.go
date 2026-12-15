@@ -121,6 +121,11 @@ func (g *Gateway) northHandler() http.Handler {
 	h("GET /wfm/v1/simulator", g.apiSimulator)
 	h("POST /wfm/v1/simulator/devices", g.apiSimulatorAdd)
 	h("DELETE /wfm/v1/simulator/devices", g.apiSimulatorReset)
+	h("GET /wfm/v1/container-devices", g.apiContainerDevices)
+	h("POST /wfm/v1/container-devices", g.apiContainerDevicesAdd)
+	h("DELETE /wfm/v1/container-devices/{name}", g.apiContainerDeviceRemove)
+	h("GET /wfm/v1/mode-switch", g.apiModeSwitch)
+	h("POST /wfm/v1/mode-switch", g.apiModeSwitchStart)
 	return mux
 }
 
@@ -651,13 +656,21 @@ func (g *Gateway) ApproveEnrollment(er string, req approveReq) (*ClientRecord, e
 	return cl, nil
 }
 
-// enrollmentLoop auto-approves enrollment requests when enabled.
+// enrollmentLoop approves enrollment requests automatically: those of devices
+// the operator claimed in advance (zero-touch onboarding: the request carries
+// the device's factory serial number as label margo.org/serial), and every
+// request carrying a provisioned name when auto-approval is enabled.
 func (g *Gateway) enrollmentLoop() {
 	for range time.Tick(10 * time.Second) {
 		g.Store.RLock()
 		auto := g.Store.S.Settings.AutoApproveEnrollment
+		claimed := map[string]*DeviceClaim{}
+		for _, c := range g.Store.S.Claims { // also onboarded ones: the device may enroll again (mode switch, reinstall)
+			cp := *c
+			claimed[c.Serial] = &cp
+		}
 		g.Store.RUnlock()
-		if !auto {
+		if !auto && len(claimed) == 0 {
 			continue
 		}
 		ers, err := g.Fctl.ListEnrollmentRequests()
@@ -674,16 +687,43 @@ func (g *Gateway) enrollmentLoop() {
 				}
 			}
 			labels, _ := spec["labels"].(map[string]interface{})
-			name, _ := labels["margo.org/provisioned-name"].(string)
-			if name == "" {
-				continue
-			}
-			role, _ := labels["margo.org/role"].(string)
 			extra := map[string]string{}
 			if k, ok := labels["margo.org/k8s"].(string); ok {
 				extra["margo.org/k8s"] = k
 			}
-			_, _ = g.ApproveEnrollment(md["name"].(string), approveReq{ClientID: name, Role: role, Labels: extra})
+			erName, _ := md["name"].(string)
+			if serial, _ := labels["margo.org/serial"].(string); serial != "" && claimed[serial] != nil {
+				c := claimed[serial]
+				for k, v := range c.Labels {
+					extra[k] = v
+				}
+				extra["margo.org/onboarding"] = "zero-touch"
+				extra["margo.org/serial"] = serial
+				if _, err := g.ApproveEnrollment(erName, approveReq{ClientID: c.ClientID, Role: c.Role, Labels: extra}); err == nil {
+					g.Store.Lock()
+					if cc := g.Store.S.Claims[c.Key]; cc != nil {
+						cc.Status, cc.OnboardedAt = "onboarded", time.Now()
+						_ = g.Store.SaveLocked()
+					}
+					g.Store.Unlock()
+					g.Events.Add(Event{Channel: "gateway", Client: c.ClientID, Summary: fmt.Sprintf("zero-touch onboarding: enrollment %s of serial %s approved for the claim %s", erName, serial, c.ClientID)})
+				}
+				continue
+			}
+			if !auto {
+				continue
+			}
+			name, _ := labels["margo.org/provisioned-name"].(string)
+			if name == "" {
+				continue
+			}
+			for _, k := range []string{"site", "line", "margo.org/serial"} {
+				if v, ok := labels[k].(string); ok && v != "" {
+					extra[k] = v
+				}
+			}
+			role, _ := labels["margo.org/role"].(string)
+			_, _ = g.ApproveEnrollment(erName, approveReq{ClientID: name, Role: role, Labels: extra})
 		}
 	}
 }
@@ -1133,6 +1173,19 @@ func (g *Gateway) apiAgentConfig(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.URL.Query().Get("k8s") == "true" {
 		cfg += "  margo.org/k8s: \"true\"\n"
+	}
+	// zero-touch devices: the factory serial number (matched against claims) and site/line
+	for _, k := range []string{"serial", "site", "line"} {
+		v := strings.TrimSpace(r.URL.Query().Get(k))
+		if v == "" {
+			continue
+		}
+		key := k
+		if k == "serial" {
+			key = "margo.org/serial"
+		}
+		q, _ := json.Marshal(v) // a JSON string is a valid YAML scalar
+		cfg += "  " + key + ": " + string(q) + "\n"
 	}
 	w.Header().Set("Content-Type", "application/yaml")
 	_, _ = w.Write([]byte(cfg))

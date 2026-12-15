@@ -22,6 +22,8 @@ Once connected, the screen shows "Connected (… s)". If the connection drops, c
 
 You cannot log in directly to equipment behind a gateway (such as `gw-01/sensor-a`), because that equipment sits on the far side of the gateway. Select the parent gateway (gw-01) instead.
 
+You cannot log in to devices of the lightweight simulator (`sim-...`) either: they are a program that only simulates the protocol, with no OS or shell. To add devices you can log in to, add container devices on the zero-touch onboarding screen ([Trying it with container devices](zero-touch-onboarding.en.md#trying-it-with-container-devices)). You log in to container devices over the same path as the VM devices.
+
 ## How the connection works
 
 The Gateway sits between the browser and the device.
@@ -81,7 +83,8 @@ The key is the same `.state/vms/id_ed25519` that the browser terminal uses.
 ssh -i .state/vms/id_ed25519 margo@192.168.150.11    # edge-01
 ssh -i .state/vms/id_ed25519 margo@192.168.150.12    # edge-02
 ssh -i .state/vms/id_ed25519 margo@192.168.150.21    # gw-01
-ssh -i .state/vms/id_ed25519 margo@192.168.150.13    # edge-03 (if created with deploy/70-ztp-device.sh)
+ssh -i .state/vms/id_ed25519 margo@192.168.150.13    # edge-03 (if created with deploy/70-ztp-device.sh --vm)
+ssh -i .state/vms/id_ed25519 margo@192.168.150.31    # ztp-01 (container device; ztp-NN is .30+NN)
 ```
 
 ## Cautions

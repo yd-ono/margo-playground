@@ -116,6 +116,7 @@ dialog.modal::backdrop { background: rgba(21,21,21,.5); }
 .spec-note { border: 1px solid #b9dafc; background: #f2f9ff; border-left: 4px solid var(--blue); border-radius: 6px; padding: 12px 16px; margin: 0 0 20px; font-size: .9rem; }
 .spec-note-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; color: #004080; }
 .spec-note-b p { margin: 4px 0; }
+.spec-note, .spec-note-b { overflow-wrap: anywhere; min-width: 0; }
 .spec-ref { font-size: .72rem; font-family: var(--mono); background: #fff; border: 1px solid #b9dafc; border-radius: 99px; padding: 0 8px; color: #004080; white-space: nowrap; }
 
 /* ---------- forms ---------- */
@@ -190,6 +191,11 @@ table.simple tr.click:hover td { background: #f5f9ff; }
 .kpi .ic.blue { background: #e7f1fa; color: var(--blue); } .kpi .ic.green { background: #eef7e8; color: #3d7317; } .kpi .ic.purple { background: #f2f0fc; color: #5e40be; }
 .kpi .v { font-size: 2rem; font-weight: 500; line-height: 1.1; }
 .kpi .t { color: var(--text2); font-size: .85rem; }
+.kpi > div:last-child { min-width: 0; }
+.kind-pill { display: inline-block; max-width: 100%; padding: 2px 8px; border: 1px solid #c7c7c7; border-radius: 12px; background: #fff; color: #151515; font-size: .85rem; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.kind-pill.red { background: #fce3e3; border-color: #f9a8a8; color: #a60000; }
+.kind-pill.cyan { background: #daf2f2; border-color: #9ad8d8; color: #004d4d; }
+.kind-pill.purple { background: #ece6ff; border-color: #b6a6e9; color: #3d2785; }
 .legend { display: grid; gap: 4px; font-size: .85rem; }
 .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 svg.arch { width: 100%; height: auto; font-family: var(--font); }
@@ -351,3 +357,7 @@ label.row > input[type=checkbox] { margin-top: 4px; flex: none; }
 .step-n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: #151515; color: #fff; }
 .label-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .label-edit input { max-width: 130px; }
+.mstep { display: flex; align-items: center; gap: 12px; }
+.mstep.ok .step-n { background: #3d7317; color: #fff; } .mstep.run .step-n { background: var(--blue); color: #fff; } .mstep.bad .step-n { background: #b1380b; color: #fff; }
+.mstep.todo { color: var(--text2); }
+pre.mode-log { margin-top: 16px; max-height: 360px; overflow: auto; background: #151515; color: #e0e0e0; padding: 12px; border-radius: 6px; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }

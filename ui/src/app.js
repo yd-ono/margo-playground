@@ -51,6 +51,7 @@ const routes = [
   { re: /^#\/conformance$/, page: system.conformancePage },
   { re: /^#\/observability$/, page: system.observabilityPage },
   { re: /^#\/settings$/, page: system.settingsPage },
+  { re: /^#\/mode$/, page: system.modePage },
   { re: /^#\/playground$/, page: playground.page },
 ];
 
@@ -73,6 +74,7 @@ const nav = () => [
   { href: '#/playground', icon: 'playground', label: tr('API プレイグラウンド', 'API playground'), match: /^#\/playground/ },
   { href: '#/monitor', icon: 'network', label: tr('通信モニター', 'Interface monitor'), match: /^#\/monitor/ },
   { href: '#/conformance', icon: 'check-clipboard', label: tr('仕様準拠テスト', 'Spec conformance'), match: /^#\/conformance/ },
+  { href: '#/mode', icon: 'sync-alt', label: tr('デプロイモード', 'Deployment mode'), match: /^#\/mode/ },
   { href: '#/settings', icon: 'settings', label: tr('管理サーバーの設定', 'Management server settings'), match: /^#\/settings/ },
 ];
 

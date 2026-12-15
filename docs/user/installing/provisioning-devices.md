@@ -176,7 +176,7 @@ systemctl restart margo-wfm-client margo-otel-collector
 ## ゼロタッチ登録で加える
 
 ここまでの方法では、デバイスごとにスクリプトを配る必要がありました。台数が増えると、これは大きな手間です。
-ゼロタッチ登録は、デバイスの電源を入れるだけで加える方法です。standalone モードで使える、このデモ独自の拡張です。
+ゼロタッチ登録は、デバイスの電源を入れるだけで加える方法です。このデモ独自の拡張です。
 
 使うのは、デバイスメーカーが工場で入れた出荷時証明書と、全台共通のソフトウェアイメージです。
 運用者がすることは、管理サーバーでメーカーを信頼し、シリアル番号を受け入れることだけです。
@@ -190,7 +190,7 @@ systemctl restart margo-wfm-client margo-otel-collector
 sequenceDiagram
   participant Mfr as デバイスメーカー
   participant Op as プラントオペレーター（管理サーバー）
-  participant Dev as デバイス（edge-03）
+  participant Dev as デバイス（ztp-01）
   Mfr->>Dev: 工場で出荷時証明書と共通イメージを入れる
   Op->>Op: メーカーの CA を信頼する
   opt --claim のとき
@@ -205,18 +205,15 @@ sequenceDiagram
 図から読み取ってほしいのは、受け入れの予約が先でも後でもよいことです。
 予約がなければ、デバイスは受け入れ待ちとして現れ、運用者が UI で受け入れます。
 
-このデモでは、edge-03 という VM でこの流れを試せます。
-予約せずに作り、あとで UI の「ゼロタッチ登録」から受け入れるなら、次のコマンドを実行します。
+このデモでは、コンテナデバイスでこの流れを試せます。コンテナデバイスは、bootc の OS イメージを podman のコンテナとして起動したデバイスで、どちらのモードでも使えます。
+UI の「ゼロタッチ登録」の「コンテナデバイスを追加」で加えるか、次のコマンドを実行します。予約せずに作ると、UI で受け入れる場面を見せられます。
 
 ```bash
-deploy/70-ztp-device.sh
+deploy/70-ztp-device.sh                                  # 予約せずに作る
+deploy/70-ztp-device.sh --claim --site Tokyo --line test-line   # 先に予約してから作る
 ```
 
-先にシリアル番号を受け入れ予約してから作るなら、次のようにします。
-
-```bash
-deploy/70-ztp-device.sh --claim --site Tokyo --line test-line
-```
+仮想マシンでこの流れを試すときは `--vm` を付けます。edge-03 という VM ができます（standalone モードのみ）。
 
 共通イメージのスクリプトは `GET /wfm/v1/ztp/image` で取得します。
 中身は上の [インストールスクリプトの中身](#インストールスクリプトの中身) とほぼ同じですが、全台共通にするために 3 点が違います。

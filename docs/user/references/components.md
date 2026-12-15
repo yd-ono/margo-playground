@@ -193,6 +193,16 @@ API とこれらの処理は、2 つの保存先を共有します。PostgreSQL 
 
 `gw-01` は、standalone モードでは Margo の see-thru gateway として働き、仮想の子デバイス（既定は `sensor-a`、`sensor-b`）を持ちます。子デバイスへのワークロードは、`gw-01` 上のコンテナとして動きます。flightctl モードでは see-thru gateway を使えず、役割 `device` の 1 台として扱います。子デバイスには Margo 管理クライアントが必要だからです。see-thru gateway の考え方は、仕様の [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) を参照してください。
 
+## コンテナデバイス
+
+コンテナデバイスは、ゼロタッチ登録で加えるデバイスです。既定のデバイスが仮想マシンなのに対して、こちらは bootc の OS イメージを podman のコンテナとして起動します。`deploy/up.sh` では作らず、UI か `deploy/container-devices.sh add` で加えたときだけできます（[コンテナデバイスで試す](../using/zero-touch-onboarding.md#コンテナデバイスで試す)）。
+
+イメージ `localhost/margo/device:1.0.0` は、`images/device/Containerfile` から作ります。ベースは `quay.io/fedora/fedora-bootc:44` で、podman-compose と flightctl エージェントを加えています。コンテナの中では、ネットワークの管理（NetworkManager）や OS の自動更新など、起動ディスクを前提にしたサービスを止めています。デバイス固有の情報はイメージに入れず、工場の役が `/usr/lib/margo-factory` に置いたものを、初回起動のサービス `margo-factory.service` が当てます。
+
+コンテナは `margo-ztp-NN` という名前で、特権モードと `--systemd=always` で起動します。ネットワークは `margo-edge-direct` で、アドレスは `192.168.150.31`〜`40` です。デバイスの中の podman が使うストレージは、ボリューム `margo-ztp-NN-storage` に置きます。メモリは 1 台あたり 2 GB までに制限します。
+
+デバイスの中で動くものは、仮想マシンのデバイスと同じです。standalone モードでは Margo 管理クライアントと OTEL コレクターが、flightctl モードでは flightctl エージェントが動きます。Kubernetes はないので、アプリのインストール方法は Compose だけです。
+
 ## デバイス上のサービス
 
 デバイスの中で動くものは、モードによって大きく違います。次の図は、2 つのモードでワークロードを入れる主体とテレメトリの流れを並べたものです。

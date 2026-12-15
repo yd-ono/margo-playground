@@ -23,8 +23,10 @@ The table below lists the commands covered in this document. Click a command nam
 | [`deploy/40-publish-samples.sh`](#deploy40-publish-samplessh) | None | Publishes the sample packages and registers them in the catalog |
 | [`deploy/50-edge-vms.sh`](#deploy50-edge-vmssh) | `[VM name...]` | Creates the edge VMs |
 | [`deploy/60-standalone-devices.sh`](#deploy60-standalone-devicessh) | `--update`, `[VM name...]` | Installs the Margo management client on the VMs (standalone) |
-| [`deploy/70-ztp-device.sh`](#deploy70-ztp-devicesh) | `--claim`, `--site`, `--line`, `[VM name]` | Creates a zero-touch onboarding VM (standalone) |
+| [`deploy/70-ztp-device.sh`](#deploy70-ztp-devicesh) | `--claim`, `--site`, `--line`, `--count`, `--vm [VM name]` | Adds a zero-touch onboarding device (a container device by default) |
+| [`deploy/container-devices.sh`](#deploycontainer-devicessh) | `add`, `remove`, `list`, `restore`, `teardown`, `helper` | Adds and removes container devices (bootc containers) |
 | [`deploy/autostart.sh`](#deployautostartsh) | `enable`, `disable`, `status`, `--mode`, `--no-vms` | Starts the demo automatically after a host reboot |
+| [`deploy/mode-switch.sh`](#deploymode-switchsh) | `install`, `remove`, `status` | Lets the UI switch the deployment mode |
 | [`margo-gateway`](#margo-gateway) | `serve`, `init-pki`, `publish`, `push-compose`, `factory` | The Gateway itself, plus tools for package publishing, certificate infrastructure, and the manufacturer role |
 | [`margo-wfm-client`](#margo-wfm-client) | `-config` | The device-side Margo management client (standalone) |
 | [`margo-device-sim`](#margo-device-sim) | None (environment variables) | Device simulator (standalone) |
@@ -46,10 +48,11 @@ flowchart LR
   s -->|"Yes"| sd["60-standalone-devices.sh<br/>Management client"]
   s -->|"No"| auto["autostart.sh<br/>Register autostart"]
   sd --> auto
-  auto --> done(["Done"])
+  auto --> cd["container-devices.sh<br/>Restore container devices"]
+  cd --> done(["Done"])
 ```
 
-The flow branches at two points depending on the mode. In flightctl mode, the flightctl control plane is built first; in standalone mode, the management client is installed on each VM at the end. `70-ztp-device.sh` is not part of `up.sh`, so run it separately when you want to try zero-touch onboarding.
+The flow branches at two points depending on the mode. In flightctl mode, the flightctl control plane is built first; in standalone mode, the management client is installed on each VM at the end. `70-ztp-device.sh` is not part of `up.sh`, so run it separately when you want to try zero-touch onboarding. Existing container devices are recreated in the current mode at the end of `up.sh`.
 
 ## Environment variables
 
@@ -79,7 +82,7 @@ It runs in the order shown in the [build flow](#command-list) diagram. VM name a
 
 It stops in two cases. If `MARGO_MODE` is anything other than `standalone` / `flightctl`, it prints `MARGO_MODE must be standalone or flightctl` and stops. If a different mode is already installed, it tells you to run `deploy/uninstall.sh` first.
 
-At the end it calls `deploy/autostart.sh enable`, so the demo comes back up after a host reboot.
+At the end it calls `deploy/autostart.sh enable`, so the demo comes back up after a host reboot. It then calls `deploy/mode-switch.sh install`, so the mode can be switched from the UI. Finally it calls `deploy/container-devices.sh helper install` and `restore`, so container devices can be added from the UI and existing ones are powered on again.
 
 ## deploy/down.sh
 
@@ -91,7 +94,9 @@ deploy/down.sh [--vms] [--purge]
 
 Run without options, it removes the `margo-ui`, `margo-device-sim`, `margo-gateway`, `margo-prometheus`, `margo-otel-central`, `margo-registry`, and `margo-flightctl-*` containers.
 
-With `--vms`, it also removes VMs whose names start with `margo-`, along with their disks and seed images. `--purge` removes everything `--vms` does, plus the following: the flightctl database volume, the entire `.state` directory, the `margo-edge-direct` network definition, the podman network `margo-net`, and the libvirt network `margo-edge`.
+For container devices it removes only the containers and keeps the factory data; the next `deploy/up.sh` recreates them.
+
+With `--vms`, it also removes VMs whose names start with `margo-`, along with their disks and seed images, and the container devices. `--purge` removes everything `--vms` does, plus the following: the flightctl database volume, the entire `.state` directory, the `margo-edge-direct` network definition, the podman network `margo-net`, and the libvirt network `margo-edge`.
 
 `down.sh` and `uninstall.sh` look similar but serve different purposes. `down.sh` does not ask the Gateway to remove anything, so workloads and the management client on the devices stay in place. It removes the Margo layer's containers, but the data remains until `--purge`, and so does `.state/mode`. In short, it is for stopping the demo temporarily. It removes the autostart registration (`deploy/autostart.sh disable`).
 
@@ -111,7 +116,7 @@ The table below lists the options. If you pass an option not in the table, the s
 |---|---|
 | `--mode <mode>` | Removes the specified mode instead of the one in `.state/mode`. If there is no record, the mode is inferred from whether `margo-flightctl-api` exists |
 | `--all` | Also removes the Margo layer's containers (UI, Prometheus, central collector, registry) |
-| `--vms` | Also removes the edge VMs |
+| `--vms` | Also removes the edge VMs and the container devices |
 | `--purge` | In addition to `--all` and `--vms`, removes all generated files, volumes, and networks |
 | `-y` | Skips the confirmation |
 
@@ -129,13 +134,13 @@ flowchart TD
 
 Each stage does the following.
 
-1. If the Gateway is running, in standalone mode it deletes the simulated devices with `DELETE /wfm/v1/simulator/devices`. It then removes the fleet policies and all deployments with `POST /wfm/v1/demo/reset` (`{"catalog": false}`) and waits up to about 2 minutes (5 seconds × 24 times).
+1. If the Gateway is running, in standalone mode it deletes the simulated devices with `DELETE /wfm/v1/simulator/devices`. It then removes the fleet policies and all deployments with `POST /wfm/v1/demo/reset` (`{"catalog": false, "keepDevices": true}`) and waits up to about 2 minutes (5 seconds × 24 times).
 2. Without `--vms`, it logs in over SSH to whichever VMs in `MARGO_VMS` and `MARGO_ZTP_VMS` (edge-01, edge-02, gw-01, edge-03) are running, and removes these components:
    - The flightctl agent and its configuration (including the device owner settings `/etc/flightctl/conf.d/50-margo-system-info.yaml` and `/usr/lib/flightctl/custom-info.d/margo*`)
    - The Margo management client and the OTEL collector (including the Quadlet definitions `/etc/containers/systemd/margo-*.container`; it also clears systemd's failed state with `reset-failed`)
    - Margo containers, Compose manifests, and Kubernetes namespaces starting with `margo-`
    - `/etc/margo`, `/var/lib/margo`, and `/etc/containers/containers.conf.d/50-margo-otel.conf`
-3. It removes `margo-gateway` (its state data remains). In standalone mode, it also removes `margo-device-sim` and `.state/margo/sim`. In flightctl mode, it also removes the flightctl containers, the database volume, `.state/flightctl`, and the `7443` / `3443` ports opened in firewalld.
+3. It removes the containers of the container devices (`deploy/container-devices.sh teardown`). Their factory certificates and claims are kept, so they onboard again under the same name in the next mode. With `--vms`, the container devices themselves are deleted. It then removes `margo-gateway` (its state data remains). In standalone mode, it also removes `margo-device-sim` and `.state/margo/sim`. In flightctl mode, it also removes the flightctl containers, the database volume, `.state/flightctl`, and the `7443` / `3443` ports opened in firewalld.
 4. It deletes `.state/mode` and removes the autostart registration (`deploy/autostart.sh disable`).
 
 The demo reset comes first so that the devices have time to clean up their workloads themselves.
@@ -213,10 +218,11 @@ It stops with an error if `MARGO_MODE` is not `standalone`, if the Gateway is no
 
 ## deploy/70-ztp-device.sh
 
-Creates a zero-touch onboarding VM (standalone mode only). A single script plays three roles in turn: manufacturer, operator, and device.
+Adds a zero-touch onboarding device. By default it adds a container device, which is the same as `deploy/container-devices.sh add` (available in either mode). With `--vm`, it creates a zero-touch onboarding VM (standalone mode only); the rest of this section describes `--vm`. A single script plays three roles in turn: manufacturer, operator, and device.
 
 ```console
-deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [edge-03]
+deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [--count N]
+deploy/70-ztp-device.sh --vm [--claim] [--site S] [--line L] [edge-03]
 ```
 
 With `--claim`, it claims the serial number before starting the VM. Without it, the device appears under "Unclaimed devices" in the UI, so you can try the flow where the operator accepts it from the screen.
@@ -250,6 +256,39 @@ Specifically, the script proceeds in this order.
 
 It stops with an error if `MARGO_MODE` is not `standalone`, if the VM name is not in `MARGO_ZTP_VMS`, or if `margo-<VM>` already exists.
 
+## deploy/container-devices.sh
+
+Adds and removes container devices. A container device is a bootc operating system image (`images/device`) started as a podman container; it joins through zero-touch onboarding in either mode ([Trying it with container devices](../using/zero-touch-onboarding.en.md#trying-it-with-container-devices)).
+
+```console
+deploy/container-devices.sh add [--count N] [--claim] [--site S] [--line L]
+deploy/container-devices.sh remove <name>... | --all
+deploy/container-devices.sh list
+deploy/container-devices.sh restore | teardown | start-all | stop-all | build
+deploy/container-devices.sh helper install|remove
+```
+
+The following table lists the subcommands.
+
+| Subcommand | Description |
+|---|---|
+| `add` | Buys `N` devices (default 1) and powers them on. `--claim` claims them under their names; `--site` and `--line` become labels of the claim and the device |
+| `remove` | Removes the device's registration and claim from the management server, then deletes the container and the factory data. `--all` for every device |
+| `list` | Shows the name, address, serial number, container state, whether it is claimed, and the site and line |
+| `restore` | Recreates, in the current mode, the devices that have factory data but no container. Called by `deploy/up.sh` |
+| `teardown` | Deletes the containers and their storage and keeps the factory data. Called by `deploy/uninstall.sh` and `deploy/down.sh` |
+| `start-all`, `stop-all` | Starts or stops every container device |
+| `build` | Builds the device image `localhost/margo/device:1.0.0`. `add` builds it automatically when it is missing |
+| `helper install`, `helper remove` | Installs or removes the mechanism for adding devices from the UI. `deploy/up.sh` calls `install` |
+
+`add` plays the roles of manufacturer, operator, factory, and device in turn. It issues a factory certificate from the CA of the manufacturer "Northstar Industrial Devices" (`.state/factory/northstar`) and trusts that CA on the management server. It then creates the factory certificate, the infrastructure CA, the maintenance SSH key, and the first-boot script for the current mode in `.state/devices/<name>/factory/`. Finally, it starts the container with this directory passed read-only to `/usr/lib/margo-factory` on the device.
+
+In standalone mode the first-boot script is the generic device image (`GET /wfm/v1/ztp/image`). In flightctl mode it is the flightctl agent's enrollment configuration from `GET /wfm/v1/provisioning/agent-config`, which carries the serial number as the label `margo.org/serial`.
+
+Containers are named `margo-<name>`, their storage volumes `margo-<name>-storage`, and they carry the label `margo.device=container`. Names run from `ztp-01` to `ztp-10` and addresses from `192.168.150.31` to `40`.
+
+When devices are added from the UI, the Gateway drops a request file into `.state/margo/data/container-devices/requests/`. The systemd path unit `margo-container-devices.path` notices it, and `/usr/local/libexec/margo-container-devices/request.sh` (a copy of the repository's `deploy/margo-container-devices-request.sh`) runs this command. The results go to `inventory.json`, `status.json`, and `log.txt` in the same directory.
+
 ## deploy/autostart.sh
 
 Makes the demo come back up on its own after the host OS reboots. `deploy/up.sh` calls it at the end, so you normally do not need to run it yourself.
@@ -267,13 +306,36 @@ podman's `--restart=always` alone does not bring the containers back after a hos
 1. Start the libvirt network `margo-edge` and wait for the bridge `virbr-margo` to appear. The Gateway's network `margo-edge-direct` sits on this bridge.
 2. In flightctl mode, start the database and the KV store, wait for PostgreSQL to answer, then start the API, worker, delta-worker, and periodic.
 3. Start the Margo layer's registry, central collector, Prometheus, and Gateway. In standalone mode, also start the device simulator. Start the UI last.
-4. Wait for the Gateway to answer, then start the edge VMs whose names begin with `margo-`. Because the servers are already up, the agents and management clients connect at once.
+4. Wait for the Gateway to answer, then start the container devices (label `margo.device=container`) and the edge VMs whose names begin with `margo-`. Because the servers are already up, the agents and management clients connect at once.
 
 The VMs are started by this service, not by libvirt autostart. For that reason `enable` turns off libvirt autostart for VMs whose names begin with `margo-`. With `--no-vms`, only the containers are started.
+
+In flightctl mode, the zero-touch VMs (`MARGO_ZTP_VMS`) are not started, because a VM onboards with its factory certificate only in standalone mode. Container devices are started in either mode.
 
 The start script lives in `/usr/local/libexec/margo-demo/start.sh` and its settings in `/etc/margo-demo/autostart.env`. Under SELinux, systemd cannot run a script from a home directory, so the repository's `deploy/margo-autostart.sh` is copied there. `systemctl stop margo-demo` stops the containers in reverse order (it does not stop the VMs).
 
 `disable` removes the service and its files. `deploy/uninstall.sh` and `deploy/down.sh` call it, so nothing tries to start after a removal. `status` shows whether the service is enabled, its settings, and the log of the current boot.
+
+## deploy/mode-switch.sh
+
+Lets you switch the deployment mode from the Margo Playground UI. `deploy/up.sh` calls it at the end, so you normally do not need to run it yourself.
+
+```console
+deploy/mode-switch.sh [install]
+deploy/mode-switch.sh remove
+deploy/mode-switch.sh status
+```
+
+`install` (the default) registers the systemd path unit `margo-mode-switch.path` and the service `margo-mode-switch.service`. When you choose a switch in the UI, the Gateway drops `.state/margo/data/mode-switch/request.json`. The path unit notices it and starts the service, which runs `/usr/local/libexec/margo-mode-switch/switch-mode.sh` (a copy of the repository's `deploy/margo-switch-mode.sh`).
+
+The script proceeds in the following order. It writes its progress to `status.json` and its output to `log.txt` in the same directory.
+
+1. Remove the current mode with `deploy/uninstall.sh --mode <current mode> -y`.
+2. Start the edge VMs in `MARGO_VMS` and wait until SSH answers.
+3. Build the new mode with `MARGO_MODE=<new mode> SKIP_BUILD=1 deploy/up.sh`.
+4. For the zero-touch VMs (`MARGO_ZTP_VMS`), run the factory software image (`/usr/local/sbin/margo-firstboot.sh`) again in standalone mode, or shut them down in flightctl mode. Container devices are deleted in step 1 and recreated in the new mode by `up.sh` in step 3.
+
+`remove` deletes the units and their files. `deploy/uninstall.sh --purge` and `deploy/down.sh --purge` call it. `status` shows the state of the path unit, the result of the last switch, and the end of the log.
 
 ## margo-gateway
 

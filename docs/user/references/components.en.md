@@ -193,6 +193,16 @@ The infrastructure CA is also placed in `/etc/pki/ca-trust/source/anchors/margo-
 
 In standalone mode, `gw-01` works as a Margo see-thru gateway and has virtual child devices (by default `sensor-a` and `sensor-b`). Workloads for child devices run as containers on `gw-01`. In flightctl mode, the see-thru gateway is not available, and `gw-01` is treated as a single device with the role `device`, because child devices require the Margo management client. For the idea behind see-thru gateways, see [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) in the specification.
 
+## Container devices
+
+Container devices are devices added through zero-touch onboarding. Whereas the default devices are virtual machines, these start a bootc operating system image as a podman container. `deploy/up.sh` does not create them; they exist only when added from the UI or with `deploy/container-devices.sh add` ([Trying it with container devices](../using/zero-touch-onboarding.en.md#trying-it-with-container-devices)).
+
+The image `localhost/margo/device:1.0.0` is built from `images/device/Containerfile`. It is based on `quay.io/fedora/fedora-bootc:44` and adds podman-compose and the flightctl agent. Inside the container, services that assume a boot disk, such as network management (NetworkManager) and automatic OS updates, are disabled. The image holds nothing device-specific: the first-boot service `margo-factory.service` applies what the factory's role put at `/usr/lib/margo-factory`.
+
+The containers are named `margo-ztp-NN` and run in privileged mode with `--systemd=always`. They are on the network `margo-edge-direct` with addresses `192.168.150.31` to `40`. The storage of the podman inside the device lives in the volume `margo-ztp-NN-storage`. Memory is limited to 2 GB per device.
+
+What runs inside the device is the same as on the VM devices: the Margo management client and the OTEL collector in standalone mode, and the flightctl agent in flightctl mode. There is no Kubernetes, so Compose is the only deployment method.
+
 ## Services on devices
 
 What runs inside a device differs greatly by mode. The diagram below shows, side by side, who installs workloads and how telemetry flows in each mode.

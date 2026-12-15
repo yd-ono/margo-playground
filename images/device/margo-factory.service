@@ -1,0 +1,16 @@
+[Unit]
+Description=Margo device: apply the factory settings (first boot)
+ConditionPathExists=/usr/lib/margo-factory
+ConditionPathExists=!/var/lib/margo-factory.done
+Wants=network-online.target podman.socket
+After=network-online.target podman.socket sshd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/margo-factory.sh
+StandardOutput=journal+console
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target

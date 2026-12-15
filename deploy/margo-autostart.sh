@@ -2,12 +2,12 @@
 # Boot-time start of the Margo demo (run by margo-demo.service as root).
 # Installed to /usr/local/libexec/margo-demo/ by deploy/autostart.sh; settings come from
 # /etc/margo-demo/autostart.env. Starts the existing containers and edge VMs in dependency
-# order: edge network -> flightctl control plane -> Margo layer -> edge VMs.
+# order: edge network -> flightctl control plane -> Margo layer -> container devices -> edge VMs.
 # "start.sh stop" stops the containers (ExecStop). Only margo-* objects are touched (the host is shared with other demos).
 set -uo pipefail
 ENV=/etc/margo-demo/autostart.env
 [ -f "$ENV" ] || { echo "$ENV missing (deploy/autostart.sh enable)" >&2; exit 1; }
-source "$ENV"   # MARGO_MODE EDGE_NET EDGE_BRIDGE PORT_GW_ADMIN START_VMS
+source "$ENV"   # MARGO_MODE EDGE_NET EDGE_BRIDGE PORT_GW_ADMIN START_VMS SKIP_VMS
 log() { echo "[margo-autostart] $*"; }
 start() {
   for c in "$@"; do
@@ -23,6 +23,9 @@ waitfor() { # seconds description command...
 }
 
 if [ "${1:-}" = stop ]; then # unit stop / host shutdown: stop the containers in reverse order (VMs: libvirt)
+  for c in $(podman ps --filter label=margo.device=container --format '{{.Names}}'); do
+    podman stop -t 20 "$c" >/dev/null 2>&1 && log "stopped container device $c"
+  done
   for c in margo-ui margo-device-sim margo-gateway margo-prometheus margo-otel-central margo-registry \
            margo-flightctl-periodic margo-flightctl-delta-worker margo-flightctl-worker margo-flightctl-api \
            margo-flightctl-kv margo-flightctl-db; do
@@ -49,9 +52,13 @@ start margo-registry margo-otel-central margo-prometheus margo-gateway
 start margo-ui
 waitfor 120 "gateway" curl -sf "http://127.0.0.1:${PORT_GW_ADMIN}/wfm/v1/info"
 
-# 4. edge VMs (after the servers, so agents/clients connect at once)
+# 4. container devices and edge VMs (after the servers, so agents/clients connect at once)
+for c in $(podman ps -a --filter label=margo.device=container --format '{{.Names}}'); do
+  start "$c"
+done
 if [ "${START_VMS:-true}" = true ]; then
   for d in $(virsh list --all --name | grep '^margo-'); do
+    [[ " ${SKIP_VMS:-} " == *" $d "* ]] && { log "skipped VM $d (zero-touch onboarding needs standalone mode)"; continue; }
     virsh domid "$d" 2>/dev/null | grep -q '^[0-9]' && continue   # already running (locale independent)
     virsh start "$d" >/dev/null && log "started VM $d" || log "WARNING: could not start VM $d"
   done

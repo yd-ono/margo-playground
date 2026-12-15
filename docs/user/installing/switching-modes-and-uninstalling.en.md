@@ -67,6 +67,23 @@ If you switched to standalone mode, the devices are registered automatically, so
 
 The VMs, the certificate infrastructure (CAs and keys), the catalog and the registry contents stay. That is why the second and later switches finish quickly.
 
+### Switching from the UI
+
+You can run the same switch from the Margo Playground UI. Open "Deployment mode" in the menu and press "Switch to this mode" on the mode that is not in use. Press "Switch" in the confirmation dialog to start.
+
+Behind the page, the same commands as above run. The Gateway lives in a container and cannot operate the host's podman or VMs. So the Gateway only drops a switch request file into its data directory (`.state/margo/data/mode-switch/request.json`). When systemd on the host (`margo-mode-switch.path`) notices the file, it runs `deploy/uninstall.sh --mode <current mode> -y`, starts the VMs, and then runs `MARGO_MODE=<new mode> deploy/up.sh`.
+
+The Gateway itself is rebuilt during the switch, so the page loses the management server for a while. Progress and the log are written next to the request file, so the page picks up where it left off once the Gateway is back. When the switch finishes, the page reloads and everything, including the architecture diagram, shows the new mode.
+
+Switching from the UI differs from the commands in four ways.
+
+- Images are not rebuilt (`SKIP_BUILD=1`). If you changed the source, build first, for example with `deploy/30-margo.sh --only gateway`.
+- When switching to standalone mode, the zero-touch VM (edge-03) runs its factory software image again. If it was already claimed, it onboards right away.
+- When switching to flightctl mode, the zero-touch VM is shut down, because a VM onboards with its factory certificate only in standalone mode.
+- Container devices are recreated and onboard again under the same name in the new mode. Their claims are kept, so they come back without an operator: with the factory certificate in standalone mode, and by automatic approval of the enrollment request in flightctl mode ([Trying it with container devices](../using/zero-touch-onboarding.en.md#trying-it-with-container-devices)).
+
+`deploy/up.sh` installs this mechanism (`deploy/mode-switch.sh install`). If it is missing, the page tells you so.
+
 ## What uninstall.sh does
 
 Run without options, it removes only the parts belonging to the mode recorded in `.state/mode`.
@@ -103,7 +120,7 @@ It removes the following:
 - Margo client and collector: their services, Quadlet units and containers are removed, and their failed-state records are cleared (`systemctl reset-failed`).
 - Compose apps: the Compose projects created by Margo (`m-*`, `child-*`, `margo-*`) are removed.
 - Kubernetes apps: the Helm releases in MicroShift's `margo-*` namespaces are removed, along with those namespaces.
-- Configuration files: `/etc/margo`, `/var/lib/margo` and `/etc/containers/containers.conf.d/50-margo-otel.conf` are removed.
+- Configuration files: `/etc/margo` (except the factory-installed device certificate in `/etc/margo/idevid`), `/var/lib/margo` and `/etc/containers/containers.conf.d/50-margo-otel.conf` are removed.
 
 ### 3. Cleaning up the control plane
 
@@ -124,7 +141,7 @@ A default uninstall keeps everything that does not depend on the mode, so that t
 
 First of all, the Margo layer stays: the registry, the UI, the certificate infrastructure, the catalog and the device identities (the accepted-client list).
 The zero-touch onboarding settings (trusted manufacturers and acceptance reservations for real devices) and the CA that plays the manufacturer (`.state/factory`) also stay.
-The VMs (edge-01, edge-02, gw-01 and, if you created it, edge-03) stay too. To remove the VMs as well, add `--vms`.
+The VMs (edge-01, edge-02, gw-01 and, if you created it, edge-03) stay too. For container devices only the containers are removed; their factory data, such as the factory certificate, is kept, so the next `deploy/up.sh` recreates them. To remove the VMs and container devices as well, add `--vms`.
 
 ## Options
 

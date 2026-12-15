@@ -86,36 +86,43 @@ function box(x, y, w, h, title, lines, href, color = '#fff', stroke = '#c7c7c7',
     ${lines.map((l, i) => svg`<text x=${x + 12} y=${y + 42 + i * 16} font-size="11.5" fill=${tc === '#fff' ? '#d2d2d2' : '#4d4d4d'}>${l}</text>`)}`;
   return href ? svg`<a href=${href}>${g}</a>` : svg`<g>${g}</g>`;
 }
-function arrow(x1, y1, x2, y2, label, color = '#151515') {
-  return svg`<g><line x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${color} stroke-width="2" marker-end="url(#ah)"></line>
-    ${label ? svg`<text x=${(x1 + x2) / 2 + 6} y=${(y1 + y2) / 2 - 4} font-size="11" fill=${color}>${label}</text>` : nothing}</g>`;
+// label: { x, y, anchor } places the text explicitly (default: beside the midpoint)
+function arrow(x1, y1, x2, y2, label, color = '#151515', at = {}) {
+  const lx = at.x ?? (x1 + x2) / 2 + 8, ly = at.y ?? (y1 + y2) / 2 + 4;
+  return svg`<g><line x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${color} stroke-width="2" marker-end=${`url(#ah-${color.slice(1)})`}></line>
+    ${label ? svg`<text x=${lx} y=${ly} font-size="11" fill=${color} text-anchor=${at.anchor || 'start'}>${label}</text>` : nothing}</g>`;
 }
+// Layout (viewBox 700 x 480): row 1 y 10-80, row 2 y 120-230 (gap 40 between the two
+// columns for the arrow label), edge devices y 290-470 with the title at the bottom so the
+// vertical arrows coming out of the device boxes never cross text.
 function architecture(info) {
-  return html`<svg class="arch" viewBox="0 0 700 470" role="img" aria-label=${tr('構成図', 'Architecture diagram')}>
-    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#151515"></path></marker></defs>
+  const fctl = isFctl();
+  return html`<svg class="arch" viewBox="0 0 700 480" role="img" aria-label=${tr('構成図', 'Architecture diagram')}>
+    <defs>${['151515', '0066cc', 'ee0000', '5e40be'].map(c => svg`<marker id=${`ah-${c}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill=${`#${c}`}></path></marker>`)}</defs>
     ${box(10, 10, 220, 70, tr('アプリカタログ UI', 'Catalog UI'), ['Red Hat Design System', tr('この画面', 'this page')], '#/', '#fff', '#ee0000')}
     ${box(250, 10, 210, 70, tr('アプリケーションレジストリ', 'Application Registry'), ['OCI Distribution v1.1', info.registry], '#/registry', '#f3faf2', '#3d7317')}
     ${box(480, 10, 210, 70, tr('アプリ開発者', 'App developer'), ['margo.yaml + ' + tr('リソース', 'resources'), 'Compose / Helm'], '#/registry')}
     ${arrow(480, 45, 462, 45, '')}
     ${arrow(120, 82, 120, 118, 'REST')}
     ${arrow(330, 82, 330, 118, 'OCI pull')}
-    ${box(10, 300, 680, 160, tr('エッジデバイス（Fedora / CentOS Stream + MicroShift の仮想マシン）', 'Edge devices (Fedora / CentOS Stream + MicroShift VMs)'), [], '#/devices', '#fafafa', '#707070')}
-    ${isFctl() ? svg`
-    ${box(10, 120, 450, 110, tr('Margo ゲートウェイ（上位）', 'Margo Gateway (upper layer)'), [tr('カタログ・デプロイ指示書・状態報告（Margo のモデル）', 'catalog · ApplicationDeployment · status (Margo model)'), tr('デバイスの Margo クライアントの役割を代行', 'plays the devices\' management-client role'), tr('能力 ← flightctl のデバイス情報', 'profile ← flightctl device status'), tr('指示書 → flightctl のアプリ設定', 'desired state → flightctl device spec')], '#/monitor', '#151515', '#151515', '#fff')}
-    ${box(480, 120, 210, 110, tr('flightctl サーバー', 'flightctl server'), ['api · worker · periodic', 'PostgreSQL · Valkey', tr('公式イメージをそのまま利用', 'upstream images, unmodified'), 'agent :7443'], null, '#e7f1fa', '#0066cc')}
-    ${arrow(462, 175, 478, 175, 'REST')}
-    ${box(30, 335, 200, 105, tr('flightctl エージェント', 'flightctl agent'), [tr('デバイスで動くのはこれだけ', 'the only agent on the device'), tr('Compose / Helm を適用', 'applies Compose / Helm'), tr('デバイス情報・アプリ状態を報告', 'reports device + app status')], null, '#e7f1fa', '#0066cc')}
-    ${box(250, 335, 200, 105, tr('ワークロード', 'Workloads'), ['Compose (podman)', 'Helm (MicroShift)', tr('flightctl のアプリとして動く', 'run as flightctl applications')], '#/deployments', '#f3faf2', '#3d7317')}
-    ${box(470, 335, 200, 105, tr('OTEL コレクター', 'OTEL collector'), [tr('デバイス所有者の部品', 'device-owner platform'), tr('flightctl で配布', 'delivered by flightctl'), tr('許可した場合だけ外部へ送信', 'export only if enabled')], '#/observability', '#f2f0fc', '#5e40be')}
-    ${arrow(232, 387, 248, 387, '')}
-    ${arrow(130, 333, 585, 234, tr('spec / status（flightctl の相互 TLS）', 'spec / status (flightctl mutual TLS)'), '#0066cc')}` : svg`
-    ${box(10, 120, 450, 110, tr('Margo ゲートウェイ', 'Margo Gateway'), [tr('上り: カタログ API・ワークロード管理 API', 'North: catalog REST · Workload Management API'), `${tr('相互 TLS', 'mutual TLS')} :443 (${info.wfmSpiffeId})`, tr('証明書発行サービス: 接続情報・CA 一覧・証明書発行', 'Certificate issuing service: discovery · bundle · signing'), tr('フリート管理ソフトなし（Margo のみ）', 'no fleet manager underneath (Margo only)')], '#/monitor', '#151515', '#151515', '#fff')}
-    ${box(480, 120, 210, 110, tr('中央のモニタリング', 'Central observability'), ['OTLP collector · Prometheus', tr('許可したデバイスの', 'data from devices whose'), tr('データだけが届く', 'owner enabled export')], '#/observability', '#f2f0fc', '#5e40be')}
-    ${box(30, 335, 200, 105, tr('Margo 管理クライアント', 'Margo management client'), [tr('能力の報告・指示の受け取り', 'profile · desired state'), tr('アプリを自分でインストール', 'installs workloads itself'), tr('状態の報告・証明書の取得', 'status · certificate renewal')], '#/devices', '#fdeceb', '#ee0000')}
-    ${box(250, 335, 200, 105, tr('ワークロード', 'Workloads'), ['Compose (podman)', 'Helm (MicroShift)', tr('配下の機器（ゲートウェイ）', 'gateway children')], '#/deployments', '#f3faf2', '#3d7317')}
-    ${box(470, 335, 200, 105, tr('OTEL コレクター', 'OTEL collector'), [tr('アプリ・ホスト・コンテナの計測', 'OTLP · host · podman'), tr('k8s（MicroShift）', 'k8s (MicroShift)'), tr('許可した場合だけ外部へ送信', 'export only if enabled')], '#/observability', '#f2f0fc', '#5e40be')}
-    ${arrow(232, 387, 248, 387, '')}
-    ${arrow(130, 333, 130, 234, tr('ワークロード管理 API（相互 TLS）', 'Workload Management API (mutual TLS)'), '#ee0000')}
-    ${arrow(585, 333, 585, 234, tr('OTLP（許可時）', 'OTLP (opt-in)'), '#5e40be')}`}
+    ${box(10, 290, 680, 180, '', [], '#/devices', '#fafafa', '#707070')}
+    <text x="22" y="458" font-size="13" font-weight="600" fill="#4d4d4d">${tr('エッジデバイス（Fedora / CentOS Stream + MicroShift の仮想マシン）', 'Edge devices (Fedora / CentOS Stream + MicroShift VMs)')}</text>
+    ${fctl ? svg`
+    ${box(10, 120, 420, 110, tr('Margo ゲートウェイ（上位）', 'Margo Gateway (upper layer)'), [tr('カタログ・デプロイ指示書・状態報告（Margo のモデル）', 'catalog · ApplicationDeployment · status (Margo model)'), tr('デバイスの Margo クライアントの役割を代行', 'plays the devices\' management-client role'), tr('能力 ← flightctl のデバイス情報', 'profile ← flightctl device status'), tr('指示書 → flightctl のアプリ設定', 'desired state → flightctl device spec')], '#/monitor', '#151515', '#151515', '#fff')}
+    ${box(470, 120, 220, 110, tr('flightctl サーバー', 'flightctl server'), ['api · worker · periodic', 'PostgreSQL · Valkey', tr('公式イメージをそのまま利用', 'upstream images, unmodified'), 'agent :7443'], null, '#e7f1fa', '#0066cc')}
+    ${arrow(432, 175, 468, 175, 'REST', '#151515', { x: 450, y: 167, anchor: 'middle' })}
+    ${box(30, 302, 200, 120, tr('OTEL コレクター', 'OTEL collector'), [tr('デバイス所有者の部品', 'device-owner platform'), tr('flightctl で配布', 'delivered by flightctl'), tr('許可した場合だけ外部へ送信', 'export only if enabled')], '#/observability', '#f2f0fc', '#5e40be')}
+    ${box(250, 302, 200, 120, tr('ワークロード', 'Workloads'), ['Compose (podman)', 'Helm (MicroShift)', tr('flightctl のアプリとして動く', 'run as flightctl applications')], '#/deployments', '#f3faf2', '#3d7317')}
+    ${box(470, 302, 200, 120, tr('flightctl エージェント', 'flightctl agent'), [tr('デバイスで動くのはこれだけ', 'the only agent on the device'), tr('Compose / Helm を適用', 'applies Compose / Helm'), tr('デバイス情報・アプリ状態を報告', 'reports device + app status')], null, '#e7f1fa', '#0066cc')}
+    ${arrow(468, 362, 452, 362, '')}
+    ${arrow(580, 300, 580, 232, tr('spec / status（flightctl の相互 TLS）', 'spec / status (flightctl mutual TLS)'), '#0066cc', { x: 572, y: 266, anchor: 'end' })}` : svg`
+    ${box(10, 120, 420, 110, tr('Margo ゲートウェイ', 'Margo Gateway'), [tr('上り: カタログ API・ワークロード管理 API', 'North: catalog REST · Workload Management API'), `${tr('相互 TLS', 'mutual TLS')} :443`, tr('証明書発行サービス: 接続情報・CA 一覧・証明書発行', 'Certificate issuing service: discovery · bundle · signing'), tr('フリート管理ソフトなし（Margo のみ）', 'no fleet manager underneath (Margo only)')], '#/monitor', '#151515', '#151515', '#fff')}
+    ${box(470, 120, 220, 110, tr('中央のモニタリング', 'Central observability'), ['OTLP collector · Prometheus', tr('許可したデバイスの', 'data from devices whose'), tr('データだけが届く', 'owner enabled export')], '#/observability', '#f2f0fc', '#5e40be')}
+    ${box(30, 302, 200, 120, tr('Margo 管理クライアント', 'Margo management client'), [tr('能力の報告・指示の受け取り', 'profile · desired state'), tr('アプリを自分でインストール', 'installs workloads itself'), tr('状態の報告・証明書の取得', 'status · certificate renewal')], '#/devices', '#fdeceb', '#ee0000')}
+    ${box(250, 302, 200, 120, tr('ワークロード', 'Workloads'), ['Compose (podman)', 'Helm (MicroShift)', tr('配下の機器（ゲートウェイ）', 'gateway children')], '#/deployments', '#f3faf2', '#3d7317')}
+    ${box(470, 302, 200, 120, tr('OTEL コレクター', 'OTEL collector'), [tr('アプリ・ホスト・コンテナの計測', 'OTLP · host · podman'), tr('k8s（MicroShift）', 'k8s (MicroShift)'), tr('許可した場合だけ外部へ送信', 'export only if enabled')], '#/observability', '#f2f0fc', '#5e40be')}
+    ${arrow(232, 362, 248, 362, '')}
+    ${arrow(130, 300, 130, 232, tr('ワークロード管理 API（相互 TLS）', 'Workload Management API (mutual TLS)'), '#ee0000', { x: 138, y: 266 })}
+    ${arrow(580, 300, 580, 232, tr('OTLP（許可時）', 'OTLP (opt-in)'), '#5e40be', { x: 588, y: 266 })}`}
   </svg>`;
 }

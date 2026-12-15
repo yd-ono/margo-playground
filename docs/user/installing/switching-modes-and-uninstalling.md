@@ -66,6 +66,23 @@ standalone モードへ切り替えたときは、デバイスが自動で登録
 
 VM、証明書の基盤（CA と鍵）、カタログ、レジストリの中身は残ります。そのため、2 回目以降の切り替えは速く終わります。
 
+### 画面から切り替える
+
+同じ切り替えは、Margo Playground の画面からも実行できます。メニューの「デプロイモード」を開き、使っていないほうのモードの「このモードに切り替える」を押します。確認のダイアログで「切り替える」を押すと始まります。
+
+画面の裏では、上のコマンドと同じものが動きます。Gateway はコンテナの中にいて、ホストの podman や VM を操作できません。そこで Gateway は、データディレクトリに切り替えの依頼ファイル（`.state/margo/data/mode-switch/request.json`）を置くだけにしています。ホストの systemd（`margo-mode-switch.path`）がこのファイルに気づくと、`deploy/uninstall.sh --mode <いまのモード> -y` を実行し、VM を起動してから `MARGO_MODE=<新しいモード> deploy/up.sh` を実行します。
+
+切り替えの途中で Gateway も作り直されるので、画面はしばらく管理サーバーにつながりません。進み具合とログは依頼ファイルと同じディレクトリに書かれるので、Gateway が戻ると続きが表示されます。終わると画面が読み込み直され、システム構成図などがすべて新しいモードの表示になります。
+
+画面からの切り替えには、コマンドとの違いが 4 つあります。
+
+- イメージはビルドし直しません（`SKIP_BUILD=1`）。ソースを変えたときは、先に `deploy/30-margo.sh --only gateway` などでビルドしてください。
+- standalone モードへ切り替えると、ゼロタッチ登録の VM（edge-03）で工場出荷時のイメージを実行し直します。受け入れ済みなら、そのまま登録されます。
+- flightctl モードへ切り替えると、ゼロタッチ登録の VM は停止します。VM が出荷時証明書で登録するのは standalone モードだけだからです。
+- コンテナデバイスは作り直され、新しいモードで同じ名前のまま登録し直します。受け入れ予約が残るので、standalone モードでは出荷時証明書で、flightctl モードでは登録申請の自動承認で、人の操作なしに戻ります（[コンテナデバイスで試す](../using/zero-touch-onboarding.md#コンテナデバイスで試す)）。
+
+この仕組みは `deploy/up.sh` が入れます（`deploy/mode-switch.sh install`）。入っていないときは、画面に案内が出ます。
+
 ## uninstall.sh がすること
 
 オプションを付けずに実行すると、`.state/mode` に記録されたモードの部分だけを削除します。
@@ -102,7 +119,7 @@ standalone モードでは、まずデバイスシミュレーターの模擬デ
 - Margo クライアントとコレクター: サービス、Quadlet ユニット、コンテナを消します。失敗状態の記録も消します（`systemctl reset-failed`）。
 - Compose のアプリ: Margo が作った Compose プロジェクト（`m-*`、`child-*`、`margo-*`）を消します。
 - Kubernetes のアプリ: MicroShift の `margo-*` namespace にある Helm リリースと、その namespace を消します。
-- 設定ファイル: `/etc/margo`、`/var/lib/margo`、`/etc/containers/containers.conf.d/50-margo-otel.conf` を消します。
+- 設定ファイル: `/etc/margo`（工場で入れた出荷時証明書 `/etc/margo/idevid` は残します）、`/var/lib/margo`、`/etc/containers/containers.conf.d/50-margo-otel.conf` を消します。
 
 ### 3. コントロールプレーンの片付け
 
@@ -123,7 +140,7 @@ flightctl モードでは、flightctl のコンテナ、データベースのボ
 
 残るのは、まず Margo 層です。レジストリ、UI、証明書の基盤、カタログ、デバイスの ID（受け入れリスト）がこれに当たります。
 ゼロタッチ登録の設定（信頼するメーカー、実機の受け入れ予約）と、メーカー役の CA（`.state/factory`）も残ります。
-VM（edge-01、edge-02、gw-01 と、作っていれば edge-03）も残ります。VM まで消したいときは `--vms` を付けます。
+VM（edge-01、edge-02、gw-01 と、作っていれば edge-03）も残ります。コンテナデバイスはコンテナだけを消し、出荷時証明書などの工場のデータを残すので、次の `deploy/up.sh` で作り直されます。VM とコンテナデバイスまで消したいときは `--vms` を付けます。
 
 ## オプション
 

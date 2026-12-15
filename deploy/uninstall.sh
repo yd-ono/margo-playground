@@ -9,7 +9,7 @@
 #                                  so the other mode can be deployed next:  MARGO_MODE=<mode> deploy/up.sh
 #   --mode standalone|flightctl    uninstall this mode instead of the recorded one
 #   --all                          also remove the Margo layer containers (gateway, UI, registry, observability)
-#   --vms                          also destroy the edge VMs
+#   --vms                          also destroy the edge VMs and the container devices
 #   --purge                        --all + --vms + delete every generated file, volume and network
 #   -y                             do not ask for confirmation
 set -uo pipefail
@@ -37,7 +37,7 @@ if ! $YES; then read -r -p "Proceed? [y/N] " a; [[ "$a" =~ ^[yY] ]] || exit 1; f
 if gw_api GET /info >/dev/null 2>&1; then
   log "removing all deployments through the WFM (demo reset)"
   [ "$MODE" = standalone ] && gw_api DELETE /simulator/devices >/dev/null 2>&1
-  gw_api POST /demo/reset '{"catalog":false}' >/dev/null
+  gw_api POST /demo/reset '{"catalog":false,"keepDevices":true}' >/dev/null
   for i in $(seq 1 24); do
     left=$(gw_api GET /deployments | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' 2>/dev/null || echo 0)
     [ "$left" = 0 ] && break
@@ -69,7 +69,9 @@ if [ -f "$KUBECONFIG" ] && command -v helm >/dev/null; then
     echo "removed Kubernetes namespace $ns"
   done
 fi
-rm -rf /etc/margo /var/lib/margo /etc/containers/containers.conf.d/50-margo-otel.conf
+# keep the factory-installed device certificate (zero-touch devices onboard with it again)
+find /etc/margo -mindepth 1 -maxdepth 1 ! -name idevid -exec rm -rf {} + 2>/dev/null
+rm -rf /var/lib/margo /etc/containers/containers.conf.d/50-margo-otel.conf
 echo "device cleaned"
 S
 )
@@ -82,6 +84,10 @@ if ! $VMS; then
     echo "$DEVICE_CLEANUP" | vm_ssh "$IP" 'sudo bash -s' | sed "s/^/  [$NAME] /"
   done
 fi
+
+# container devices: removed and powered on again by deploy/up.sh (factory data is kept), or deleted with --vms
+if $VMS; then "$(dirname "$0")/container-devices.sh" remove --all
+else "$(dirname "$0")/container-devices.sh" teardown; fi
 
 # 3. Control plane
 rmc() { for c in "$@"; do sudo podman container exists "$c" && sudo podman rm -f "$c" >/dev/null 2>&1 && log "removed container $c"; done; }
@@ -109,6 +115,8 @@ fi
 sudo rm -f "${STATE_DIR}/mode"
 "$(dirname "$0")/autostart.sh" disable   # nothing left to start at boot
 if $PURGE; then
+  "$(dirname "$0")/mode-switch.sh" remove
+  "$(dirname "$0")/container-devices.sh" helper remove
   sudo rm -rf "$STATE_DIR" /etc/containers/networks/margo-edge-direct.json
   sudo podman network rm -f "$PODMAN_NET" >/dev/null 2>&1
   sudo virsh net-destroy "$EDGE_NET" >/dev/null 2>&1; sudo virsh net-undefine "$EDGE_NET" >/dev/null 2>&1

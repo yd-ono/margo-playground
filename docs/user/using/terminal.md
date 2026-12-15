@@ -22,6 +22,8 @@
 
 配下の機器（`gw-01/sensor-a` など）には、直接ログインできません。配下の機器はゲートウェイの向こう側にあるためです。親のゲートウェイ（gw-01）を選んでください。
 
+軽量シミュレーターのデバイス（`sim-...`）にもログインできません。通信だけを模擬するプログラムで、OS もシェルもないためです。ログインできるデバイスを足したいときは、ゼロタッチ登録の画面でコンテナデバイスを加えます（[コンテナデバイスで試す](zero-touch-onboarding.md#コンテナデバイスで試す)）。コンテナデバイスには、仮想マシンのデバイスと同じ経路でログインできます。
+
 ## つながる仕組み
 
 ブラウザとデバイスの間には、Gateway が入ります。
@@ -81,7 +83,8 @@ flightctl モードでは、flightctl のリモートコンソール（`/ws/v1/d
 ssh -i .state/vms/id_ed25519 margo@192.168.150.11    # edge-01
 ssh -i .state/vms/id_ed25519 margo@192.168.150.12    # edge-02
 ssh -i .state/vms/id_ed25519 margo@192.168.150.21    # gw-01
-ssh -i .state/vms/id_ed25519 margo@192.168.150.13    # edge-03（deploy/70-ztp-device.sh で作ったとき）
+ssh -i .state/vms/id_ed25519 margo@192.168.150.13    # edge-03（deploy/70-ztp-device.sh --vm で作ったとき）
+ssh -i .state/vms/id_ed25519 margo@192.168.150.31    # ztp-01（コンテナデバイス。ztp-NN は .30+NN）
 ```
 
 ## 注意

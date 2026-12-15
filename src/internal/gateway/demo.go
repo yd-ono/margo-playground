@@ -17,6 +17,9 @@ import (
 
 type DemoResetRequest struct {
 	Catalog bool `json:"catalog"` // also unregister every application package from the catalog
+	// keep the zero-touch devices and their claims (deploy/uninstall.sh: after a mode
+	// switch the devices onboard again with the same name)
+	KeepDevices bool `json:"keepDevices"`
 }
 
 type DemoResetResult struct {
@@ -80,7 +83,7 @@ func (g *Gateway) ResetDemo(req DemoResetRequest) DemoResetResult {
 		if cl.Role == "probe" || strings.HasPrefix(id, "conformance-") {
 			continue
 		}
-		if cl.ZTP != nil {
+		if cl.ZTP != nil && !req.KeepDevices {
 			ztp = append(ztp, id)
 			res.ZeroTouchRemoved = append(res.ZeroTouchRemoved, id)
 			continue

@@ -176,7 +176,7 @@ systemctl restart margo-wfm-client margo-otel-collector
 ## Adding with zero-touch onboarding
 
 With the methods so far, you had to hand out a script to each device. As the number of devices grows, that becomes a lot of work.
-Zero-touch onboarding adds a device just by powering it on. It is an extension specific to this demo, available in standalone mode.
+Zero-touch onboarding adds a device just by powering it on. It is an extension specific to this demo.
 
 It uses the factory certificate that the device manufacturer installed at the factory, together with a software image shared by all devices.
 All the operator has to do is trust the manufacturer on the management server and accept the serial numbers.
@@ -190,7 +190,7 @@ The following diagram shows what the manufacturer, the operator and the device e
 sequenceDiagram
   participant Mfr as Device manufacturer
   participant Op as "Plant operator (management server)"
-  participant Dev as "Device (edge-03)"
+  participant Dev as "Device (ztp-01)"
   Mfr->>Dev: Install the factory certificate and the shared image at the factory
   Op->>Op: Trust the manufacturer's CA
   opt With --claim
@@ -205,18 +205,15 @@ sequenceDiagram
 The thing to take away from the diagram is that the acceptance reservation can come either before or after.
 Without a reservation, the device appears as waiting to be accepted, and the operator accepts it in the UI.
 
-In this demo, you can try this flow with a VM called edge-03.
-To create it without a reservation and accept it later from "Zero-touch onboarding" in the UI, run this command:
+In this demo, you can try this flow with container devices. A container device is a bootc operating system image started as a podman container, and it works in either mode.
+Add one with "Add container devices" under "Zero-touch onboarding" in the UI, or run the following commands. Creating it without a reservation lets you show the operator accepting it in the UI.
 
 ```bash
-deploy/70-ztp-device.sh
+deploy/70-ztp-device.sh                                  # create without a reservation
+deploy/70-ztp-device.sh --claim --site Tokyo --line test-line   # reserve first, then create
 ```
 
-To reserve acceptance of the serial number first and then create it, run this:
-
-```bash
-deploy/70-ztp-device.sh --claim --site Tokyo --line test-line
-```
+To try the flow with a virtual machine, add `--vm`. It creates a VM called edge-03 (standalone mode only).
 
 You fetch the shared image's script with `GET /wfm/v1/ztp/image`.
 Its contents are almost the same as in [What the install script contains](#what-the-install-script-contains) above, but three things differ so that every device can use the same image.

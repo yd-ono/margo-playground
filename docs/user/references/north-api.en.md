@@ -237,11 +237,11 @@ The labels you send replace all user labels; keys you do not send are removed. K
 
 ### GET /wfm/v1/provisioning/agent-config (flightctl)
 
-Generates the enrollment configuration to hand to the flightctl agent. It accepts the query parameters `name` (required), `role`, and `k8s=true`, and returns the configuration with `Content-Type: application/yaml`. `deploy/50-edge-vms.sh`, which creates the edge VMs, uses it.
+Generates the enrollment configuration to hand to the flightctl agent. It accepts the query parameters `name` (required), `role`, and `k8s=true`, and returns the configuration with `Content-Type: application/yaml`. `deploy/50-edge-vms.sh`, which creates the edge VMs, uses it. `deploy/container-devices.sh`, which creates container devices, also passes `serial`, `site`, and `line`; they become the enrollment request labels `margo.org/serial`, `site`, and `line`.
 
 ## Zero-touch onboarding
 
-Zero-touch onboarding adds a device that received its certificate at the factory to the management server just by powering it on. It is a standalone mode feature and an extension specific to this demo (`ztp.go`). For how to use it, see [Adding devices with zero-touch onboarding](../using/zero-touch-onboarding.en.md).
+Zero-touch onboarding adds a device that received its certificate at the factory to the management server just by powering it on. It is an extension specific to this demo (`ztp.go`). Onboarding with the factory certificate is a standalone mode feature, but claims and container devices also work in flightctl mode. For how to use it, see [Adding devices with zero-touch onboarding](../using/zero-touch-onboarding.en.md).
 
 The operator first trusts the manufacturer's CA, then claims the serial numbers of the devices to accept. The table below lists the APIs for this.
 
@@ -343,6 +343,22 @@ Returns the shell script for a software image that is burned identically onto ev
 Its content has the same shape as `GET /wfm/v1/clients/{id}/bootstrap`. The difference is that it contains no per-device information: there is no enrollment token, and `clientId` in `client.yaml` is empty. Instead, it specifies `idevidCert: /etc/margo/idevid/device.crt` and `idevidKey: /etc/margo/idevid/device.key`. Whether to target Kubernetes is decided by the query parameter `k8s=true`, not by `k8s` at registration.
 
 The factory certificate itself is not in the script, because the manufacturer places it on each device individually.
+
+### Container devices
+
+APIs for buying container devices (devices that run a bootc operating system image as a podman container) and powering them on from the UI (`containerdevices.go`). They work in either mode. Creating a container is the host's job, so the Gateway only drops a request file into `<data>/container-devices/requests/`. The host's `deploy/container-devices.sh` handles the request and writes the result to `inventory.json` ([deploy/container-devices.sh](cli-commands.en.md#deploycontainer-devicessh)).
+
+| Method | Path | Purpose | Main responses |
+|---|---|---|---|
+| `GET` | `/container-devices` | The container devices, the request state, and the host log | `200` |
+| `POST` | `/container-devices` | Buys `{"count", "site", "line", "claim"}` devices and powers them on | `202`, `422`, `503` |
+| `DELETE` | `/container-devices/{name}` | Removes one device (`all` for every one) | `202`, `404`, `503` |
+
+The `GET` response is `{"mode", "available", "devices", "max", "status", "pending", "log"}`. `available` is `true` when the host-side helper (`margo-container-devices.path`) is installed. Each element of `devices[]` has `name`, `address`, `serial`, `site`, `line`, `claimed`, `mode`, and `state` (the container state), plus `clientId` and `phase` looked up by the Gateway. `phase` is one of `booting`, `waiting-for-claim`, `waiting-for-approval` (flightctl mode), `onboarded`, and `stopped`.
+
+For `POST`, `count` must be at least 1, and `422` is returned when the total would exceed `max` (10 devices). `site` and `line` accept only characters usable in label values (letters, digits, `.`, `-`, `_`). With `claim: true`, the serial numbers are claimed under the devices' names. Without the host-side helper, `POST` and `DELETE` return `503`.
+
+In flightctl mode, the management server checks flightctl's enrollment requests every 10 seconds. When the label `margo.org/serial` of a request matches the serial number of a claim, it approves the request automatically with the claim's name and labels.
 
 ### Enrollment at the certificate issuing service (for reference)
 
@@ -585,7 +601,7 @@ These APIs let you watch the demo and return it to its initial state.
 Returns the demo to its initial state. Use it when you show the demo repeatedly, or before switching modes.
 
 ```json
-{"catalog": false}
+{"catalog": false, "keepDevices": false}
 ```
 
 The Gateway processes the reset in the following order and returns `{deploymentsRemoved, packagesRemoved, clientsReset, simulatedRemoved, zeroTouchRemoved, steps}`.
@@ -595,7 +611,7 @@ The Gateway processes the reset in the following order and returns `{deployments
 3. It sets every deployment to `deleting`. A record is deleted when the device reports `removed`; records still present after 3 minutes are also deleted.
 4. It deletes the virtual client (for the API playground) and its deployment targets.
 5. It resets each client's settings and export permission to the defaults, and reactivates retired clients.
-6. For real devices onboarded through zero-touch onboarding (`zeroTouchRemoved`), once their deployment records are gone (up to 3 minutes), it deletes the client, deployment targets, claim, and enrollment attempts. The device then enrolls again with its factory certificate and becomes unclaimed.
+6. For real devices onboarded through zero-touch onboarding (`zeroTouchRemoved`), once their deployment records are gone (up to 3 minutes), it deletes the client, deployment targets, claim, and enrollment attempts. The device then enrolls again with its factory certificate and becomes unclaimed. With `keepDevices: true` they are kept. `deploy/uninstall.sh` resets with this option, so zero-touch onboarded devices onboard again under the same name after a mode switch.
 7. It turns off maintenance mode and rate limiting, and sets the bundle refresh hint to 300 seconds.
 8. With `catalog: true`, it also removes every catalog registration.
 9. It clears the event log.

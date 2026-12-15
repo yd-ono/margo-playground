@@ -185,9 +185,9 @@ export const page = {
   async load([id, query]) {
     const [devices, deps] = await Promise.all([api('/devices'), api('/deployments')]);
     const real = devices.filter(d => d.role !== 'virtual' && (isFctl() ? d.flightctlDevice : (d.address || d.host?.address)));
-    return { real, deps: deps.filter(d => d.phase === 'active'), id, dep: new URLSearchParams(query || '').get('dep') };
+    return { real, all: devices, deps: deps.filter(d => d.phase === 'active'), id, dep: new URLSearchParams(query || '').get('dep') };
   },
-  view({ real, deps, id, dep }) {
+  view({ real, all, deps, id, dep }) {
     const head = pageHeader(tr('デバイスのターミナル', 'Device terminal'),
       byMode(tr('エッジデバイスにログインして、アプリが本当に動いているかを自分の目で確かめます。SSH は使わず、flightctl のリモートコンソール機能で接続します。',
         'Log in to an edge device and see for yourself that the application really runs. No SSH: the connection uses flightctl\'s remote console.'),
@@ -211,8 +211,17 @@ export const page = {
           <span class="grow"></span>${icon('terminal')}</a>`)}</div>`;
     }
     const c = real.find(x => x.clientId === id);
-    if (!c) return html`${head}<rh-alert state="warning"><h3 slot="header">${tr('このデバイスには接続できません', 'Not available')}</h3>
-      <p>${tr('ゲートウェイ配下の機器（仮想デバイス）には直接ログインできません。親のゲートウェイを選んでください。', 'Devices behind a gateway have no agent of their own: open the gateway instead.')}</p></rh-alert>`;
+    if (!c) {
+      const d = all.find(x => x.clientId === id);
+      const why = !d ? tr('このデバイスは登録されていません。', 'This device is not registered.')
+        : d.labels?.['margo.org/simulated'] === 'true'
+          ? html`${tr('軽量シミュレーターのデバイスは、通信だけを模擬するプログラムで、OS もシェルもないためログインできません。ログインできるデバイスが必要なときは、ゼロタッチ登録の画面で「コンテナデバイス」を追加してください。', 'Devices of the lightweight simulator only simulate the protocol: there is no OS or shell to log in to. Add a container device on the Zero-touch onboarding page instead.')} <a href="#/onboarding">${tr('ゼロタッチ登録へ →', 'Zero-touch onboarding →')}</a>`
+          : d.role === 'virtual'
+            ? tr('ゲートウェイ配下の機器（仮想デバイス）には直接ログインできません。親のゲートウェイを選んでください。', 'Devices behind a gateway have no agent of their own: open the gateway instead.')
+            : isFctl() ? tr('このデバイスは flightctl の管理対象になっていません。登録申請が承認されるまでお待ちください。', 'This device is not managed by flightctl yet: wait until its enrollment request is approved.')
+              : tr('このデバイスの接続先アドレスがまだ届いていません。デバイスが最初の状態報告を送ると接続できるようになります。', 'The device has not reported its address yet: it becomes reachable after its first status report.');
+      return html`${head}<rh-alert state="warning"><h3 slot="header">${tr('このデバイスには接続できません', 'Not available')}</h3><p>${why}</p></rh-alert>`;
+    }
     const mine = deps.filter(d => d.clientId === id);
     const term = () => document.querySelector('margo-terminal');
     const run = x => term()?.run(`# ── ${x.label}`, x.cmd);

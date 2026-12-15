@@ -284,6 +284,37 @@ For zero-touch onboarded devices, the gateway waits up to 3 minutes before delet
 
 After the reset, the physical device returns to its pre-onboarding state and shows up as unclaimed. If you accept it again, onboarding completes through the same steps.
 
+## Container devices
+
+Container devices are devices you add through zero-touch onboarding and can log in to. Whereas the lightweight simulator only simulates the protocol, they run a whole operating system: a bootc operating system image (`images/device`) is started as a podman container, with systemd, SSH, and podman inside.
+
+The implementation has three parts. On the host, `deploy/container-devices.sh` plays the manufacturer, factory, and power-on roles; in the Gateway, `containerdevices.go` accepts requests from the UI; in the image, `margo-factory.service` applies the first-boot settings.
+
+### Requests from the UI
+
+The Gateway runs in a container and cannot drive the host's podman. So, as with the mode switch, it asks the host through request files.
+
+1. On `POST /wfm/v1/container-devices`, the Gateway puts `<data>/container-devices/requests/<time>.json` in place by renaming a temporary file.
+2. The host's path unit `margo-container-devices.path` (`DirectoryNotEmpty=`) starts the service.
+3. The service's `request.sh` takes the requests oldest first, deletes them, and runs `container-devices.sh add` or `remove`.
+4. `container-devices.sh` writes the device list to `inventory.json`. The Gateway reads it and decides `phase` by matching it against the claims, the onboarding attempts, and the client records.
+
+`inventory.json` is written with `tee` and `mv`. With `install`, the file would get the home directory's SELinux label and the Gateway container could not read it.
+
+### First boot per mode
+
+The device image is the same in both modes. Only the first-boot script the factory's role puts in place (`/usr/lib/margo-factory/firstboot.sh`) differs.
+
+In standalone mode it places the factory certificate in `/etc/margo/idevid` and runs the generic device image (`GET /wfm/v1/ztp/image`). From there it follows the same flow as zero-touch onboarding of a virtual machine.
+
+In flightctl mode it places the enrollment configuration from `GET /wfm/v1/provisioning/agent-config` at `/etc/flightctl/config.yaml` and starts the flightctl agent. The configuration carries the serial number as the default label `margo.org/serial`, so the enrollment request carries it too. The Gateway's `enrollmentLoop` checks unapproved requests every 10 seconds and, when this label matches the serial number of a claim, approves the request with the claim's name and labels. The claim's state (`claimed` or `onboarded`) does not matter, so that a device is approved again under the same name after a mode switch.
+
+Inside the container, the flightctl agent finds `bootc` and runs in the mode that manages the OS as an image. `bootc status` reports no booted image (`booted: null`), and the agent keeps working. OS image updates cannot be applied, as there is no boot disk.
+
+### Mode switches
+
+`deploy/uninstall.sh` calls the demo reset with `keepDevices: true`, which keeps the zero-touch onboarded devices and their claims. It then removes the containers with `container-devices.sh teardown` and keeps the factory data (`.state/devices/<name>/`). `container-devices.sh restore` at the end of `deploy/up.sh` recreates the containers with the first-boot script of the new mode.
+
 ## Device simulator
 
 To try fleet management, you need lots of devices. But running hundreds of VMs is not realistic. The device simulator is a tool that adds hundreds of simulated devices, using the real certificate issuing service and Workload Management API, without adding VMs.

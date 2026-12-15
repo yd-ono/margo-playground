@@ -1,5 +1,5 @@
 #!/bin/bash
-# Zero-touch onboarding of a real (VM) device — standalone mode.
+# Zero-touch onboarding of a real device.
 #
 #   device manufacturer: issues the device identity (IDevID) at the "factory"
 #                        and ships the device with a generic software image
@@ -8,19 +8,28 @@
 #   device:              boots, presents its IDevID to the MIS, receives its
 #                        X.509-SVID and name, and starts working — nobody logs in
 #
-# Usage: deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [edge-03]
+# Usage: deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [--count N]
+#          a container device (bootc image as a podman container, both modes):
+#          same as deploy/container-devices.sh add
+#        deploy/70-ztp-device.sh --vm [--claim] [--site S] [--line L] [edge-03]
+#          a VM device (MARGO_ZTP_VMS in deploy/env.sh), standalone mode only
 #   --claim   claim the serial in the WFM before the device boots (default: the
 #             device shows up under "unclaimed devices" and the operator accepts it in the UI)
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-[ "$MARGO_MODE" = standalone ] || { echo "zero-touch onboarding is a standalone-mode feature (flightctl mode: enrollment + auto-approval)" >&2; exit 1; }
+VM=false
+case " $* " in *" -h "*|*" --help "*) sed -n "2,17p" "$0"; exit 0 ;; esac
+for a in "$@"; do [ "$a" = --vm ] && VM=true; done
+$VM || exec "$(dirname "$0")/container-devices.sh" add "$@"
+[ "$MARGO_MODE" = standalone ] || { echo "zero-touch onboarding of a VM is a standalone-mode feature (use a container device in flightctl mode)" >&2; exit 1; }
 CLAIM=false; SITE="Tokyo"; LINE=""; NAME=edge-03
 while [ $# -gt 0 ]; do
   case $1 in
+    --vm) ;;
     --claim) CLAIM=true ;;
     --site) SITE=$2; shift ;;
     --line) LINE=$2; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n "2,17p" "$0"; exit 0 ;;
     *) NAME=$1 ;;
   esac
   shift

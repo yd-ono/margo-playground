@@ -281,6 +281,37 @@ sequenceDiagram
 
 リセットのあと、実機はゼロタッチ登録の前の状態に戻り、受け入れ待ちに現れます。もう一度受け入れると、同じ手順で登録が完了します。
 
+## コンテナデバイス
+
+コンテナデバイスは、ゼロタッチ登録で加える、ログインできるデバイスです。軽量シミュレーターが通信だけを模擬するのに対して、こちらは OS ごと動かします。bootc の OS イメージ（`images/device`）を podman のコンテナとして起動し、中で systemd、SSH、podman を動かします。
+
+実装は 3 か所に分かれています。ホスト側の `deploy/container-devices.sh` がメーカー・工場・電源の役を、Gateway の `containerdevices.go` が画面からの依頼の受け付けを、イメージの `margo-factory.service` が初回起動の設定を受け持ちます。
+
+### 画面からの依頼
+
+Gateway はコンテナの中で動くので、ホストの podman を操作できません。そこで、モードの切り替えと同じく、依頼のファイルでホストに頼みます。
+
+1. `POST /wfm/v1/container-devices` を受けた Gateway は、`<データ>/container-devices/requests/<時刻>.json` を一時ファイルからの名前の変更で置きます。
+2. ホストのパスユニット `margo-container-devices.path`（`DirectoryNotEmpty=`）がサービスを起動します。
+3. サービスの `request.sh` が依頼を古い順に取り出して消し、`container-devices.sh add` や `remove` を実行します。
+4. `container-devices.sh` は、デバイスの一覧を `inventory.json` に書きます。Gateway はこれを読み、受け入れ予約・登録の試行・クライアントの記録と突き合わせて `phase` を決めます。
+
+`inventory.json` は `tee` と `mv` で書きます。`install` を使うと SELinux のラベルがホームディレクトリのものになり、Gateway のコンテナから読めなくなるからです。
+
+### モードごとの初回起動
+
+デバイスのイメージは両方のモードで同じです。違うのは、工場の役が置く初回起動スクリプト（`/usr/lib/margo-factory/firstboot.sh`）だけです。
+
+standalone モードでは、出荷時証明書を `/etc/margo/idevid` に置き、共通の出荷イメージ（`GET /wfm/v1/ztp/image`）を実行します。そのあとは、仮想マシンのゼロタッチ登録と同じ流れです。
+
+flightctl モードでは、`GET /wfm/v1/provisioning/agent-config` の登録設定を `/etc/flightctl/config.yaml` に置き、flightctl エージェントを起動します。設定にはシリアル番号が既定のラベル `margo.org/serial` として入るので、登録申請にもこのラベルが付きます。Gateway の `enrollmentLoop` は、10 秒ごとに未承認の申請を調べ、このラベルが受け入れ予約のシリアル番号と一致すれば、予約の名前とラベルで承認します。予約の状態（`claimed` か `onboarded`）は問いません。モードを切り替えたあとにも、同じ名前で承認し直すためです。
+
+コンテナの中でも、flightctl エージェントは `bootc` を見つけて、OS をイメージで管理するモードで動きます。`bootc status` は起動中のイメージがない状態（`booted: null`）を返しますが、エージェントはそのまま動きます。OS イメージの更新は、起動ディスクがないので適用できません。
+
+### モードの切り替え
+
+`deploy/uninstall.sh` は、デモのリセットを `keepDevices: true` で呼び、ゼロタッチ登録したデバイスと受け入れ予約を残します。そのうえで `container-devices.sh teardown` でコンテナを消し、工場のデータ（`.state/devices/<名前>/`）は残します。`deploy/up.sh` の最後の `container-devices.sh restore` が、新しいモードの初回起動スクリプトでコンテナを作り直します。
+
 ## デバイスシミュレーター
 
 フリート管理を試すには、たくさんのデバイスが要ります。しかし VM を数百台立てるのは現実的ではありません。デバイスシミュレーターは、本物の証明書発行サービスとワークロード管理 API を使う模擬デバイスを、VM を増やさずに数百台単位で加える道具です。

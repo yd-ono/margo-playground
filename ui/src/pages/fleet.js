@@ -188,16 +188,19 @@ export const fleetPage = {
 // ---------------------------------------------------------------------------
 let claimForm = {};          // attempt key -> {clientId, site, line}
 let simForm = { count: 20, site: 'Osaka', line: 'line-2' };
+let cdForm = { count: 1, site: 'Tokyo', line: 'line-1', claim: true };
+const ansi = t => (t || '').replace(/\x1b\[[0-9;]*m/g, '');
 let mfrForm = null;
 
 export const onboardingPage = {
   poll: 4000,
   pausePoll: () => !!mfrForm,
   async load() {
-    const [ztp, sim] = await Promise.all([api('/ztp'), api('/simulator').catch(() => ({ available: false, devices: [] }))]);
-    return { ztp, sim };
+    const [ztp, sim, cd] = await Promise.all([api('/ztp'), api('/simulator').catch(() => ({ available: false, devices: [] })),
+      api('/container-devices').catch(() => ({ available: false, devices: [] }))]);
+    return { ztp, sim, cd };
   },
-  view({ ztp, sim }, _, refresh) {
+  view({ ztp, sim, cd }, _, refresh) {
     const mname = id => ztp.manufacturers.find(m => m.id === id)?.name || id;
     const accept = async a => {
       const f = claimForm[a.key] || {};
@@ -218,6 +221,58 @@ export const onboardingPage = {
         refresh();
       } catch (e) { toast(tr('失敗しました', 'Failed'), errorText(e), 'danger'); }
     };
+    const addCd = async () => {
+      try {
+        await api('/container-devices', { method: 'POST', body: { count: Number(cdForm.count), site: cdForm.site.trim(), line: cdForm.line.trim(), claim: cdForm.claim } });
+        toast(tr('デバイスを注文しました', 'Devices ordered'), tr('工場で出荷時証明書を書き込み、電源を入れます。初回はデバイスのイメージを作るため数分かかります。', 'The factory installs the device certificate and powers them on. The first time, building the device image takes a few minutes.'));
+        refresh();
+      } catch (e) { toast(tr('失敗しました', 'Failed'), errorText(e), 'danger'); }
+    };
+    const rmCd = async name => {
+      const all = name === 'all';
+      if (!await confirmBox(all ? tr('コンテナデバイスをすべて削除しますか？', 'Remove every container device?') : tr(`${name} を削除しますか？`, `Remove ${name}?`),
+        tr('コンテナを止めて削除し、管理サーバーからもデバイスの登録と受け入れ予約を消します。', 'The container is stopped and removed, and the device\'s registration and claim are removed from the management server.'),
+        { ok: tr('削除', 'Remove'), danger: true })) return;
+      try { await api('/container-devices/' + encodeURIComponent(name), { method: 'DELETE' }); refresh(); }
+      catch (e) { toast(tr('失敗しました', 'Failed'), errorText(e), 'danger'); }
+    };
+    const cdBusy = cd.pending || cd.status?.state === 'running';
+    const phaseTag = d => {
+      const [c, t] = {
+        onboarded: ['green', tr('登録済み', 'onboarded')],
+        'waiting-for-claim': ['orange', tr('受け入れ待ち', 'waiting for a claim')],
+        'waiting-for-approval': ['orange', tr('承認待ち', 'waiting for approval')],
+        booting: ['blue', tr('起動中', 'booting')],
+        stopped: ['gray', tr('停止中', 'stopped')],
+      }[d.phase] || ['gray', d.phase];
+      return html`<rh-tag compact color=${c}>${t}</rh-tag>`;
+    };
+    const cdLeft = Math.max(0, (cd.max || 10) - (cd.devices || []).length);
+    const cdPanel = html`<div class="panel" style="border-left:4px solid #0066cc">
+      <h3>${tr('コンテナデバイスを追加（ログインできるデバイス）', 'Add container devices (devices you can log in to)')}</h3>
+      <p class="small muted">${tr('bootc の OS イメージを、仮想マシンではなく podman のコンテナとして起動したデバイスです。仮想マシンのデバイスと同じネットワークにつながり、ゼロタッチ登録で自分で登録します。ターミナルからログインでき、アプリも実際に動きます。OS の更新（bootc の切り替え）は、起動ディスクがないためできません。',
+        'A bootc operating system image started as a podman container instead of a VM. It joins the network of the VM devices and onboards itself (zero-touch). You can log in from the terminal and applications really run; OS updates (bootc switch) are not available without a boot disk.')}</p>
+      ${isFctl() ? html`<p class="small muted">${tr('flightctl モードでは、デバイスの flightctl エージェントが登録申請を出します。受け入れ予約をしたデバイスの申請は、シリアル番号を照合して自動で承認します。予約しない場合は「デバイス」画面で承認してください。',
+        'In flightctl mode the device\'s flightctl agent files an enrollment request. Requests of claimed devices are approved automatically by matching the serial number; otherwise approve them on the Devices page.')}</p>` : nothing}
+      ${!cd.available ? html`<p class="small muted">${tr('ホスト側の仕組みが入っていません（deploy/container-devices.sh helper install）。', 'The host-side helper is not installed (deploy/container-devices.sh helper install).')}</p>` : html`
+      <div class="row"><label class="field"><span class="lbl">${tr('台数', 'Count')}</span><input type="number" min="1" max=${cdLeft} style="max-width:80px" .value=${String(cdForm.count)} @input=${e => { cdForm.count = e.target.value; }}></label>
+        <label class="field"><span class="lbl">${tr('拠点（site）', 'Site')}</span><input type="text" style="max-width:120px" .value=${cdForm.site} @input=${e => { cdForm.site = e.target.value; }}></label>
+        <label class="field"><span class="lbl">${tr('ライン（line）', 'Line')}</span><input type="text" style="max-width:120px" .value=${cdForm.line} @input=${e => { cdForm.line = e.target.value; }}></label>
+        <label class="row" style="gap:6px;align-self:flex-end;margin-bottom:10px"><input type="checkbox" .checked=${cdForm.claim} @change=${e => { cdForm.claim = e.target.checked; }}>
+          <span class="small">${tr('シリアル番号を受け入れ予約する（人の操作なしで登録）', 'Claim the serials in advance (join without an operator)')}</span></label></div>
+      <div class="row"><rh-button ?disabled=${cdBusy || !cdLeft} @click=${addCd}>${tr('購入して電源を入れる', 'Buy and power on')}</rh-button>
+        ${(cd.devices || []).length ? html`<rh-button variant="link" danger ?disabled=${cdBusy} @click=${() => rmCd('all')}>${tr('すべて削除', 'Remove all')}</rh-button>` : nothing}
+        <span class="small muted">${tr(`あと ${cdLeft} 台まで`, `${cdLeft} more allowed`)}</span>
+        ${cdBusy ? html`<span class="small"><rh-spinner size="sm"></rh-spinner> ${tr('ホストで処理しています…', 'Working on the host…')}</span>` : nothing}
+        ${cd.status?.state === 'failed' && !cdBusy ? html`<span class="small" style="color:#b1380b">${tr('前回の処理は失敗しました（ログを確認）', 'The last request failed (see the log)')}</span>` : nothing}</div>`}
+      ${(cd.devices || []).length ? html`<table class="simple" style="margin-top:12px"><thead><tr><th>${tr('デバイス', 'Device')}</th><th>${tr('アドレス', 'Address')}</th><th>${tr('シリアル番号', 'Serial')}</th><th>site / line</th><th>${tr('状態', 'Status')}</th><th></th></tr></thead><tbody>
+        ${cd.devices.map(d => html`<tr><td><b>${d.name}</b>${d.clientId && d.clientId !== d.name ? html`<div class="tiny muted">${tr('クライアント ID', 'client id')}: ${d.clientId}</div>` : nothing}</td>
+          <td class="mono small">${d.address}</td><td class="mono small">${d.serial}</td><td class="small">${[d.site, d.line].filter(Boolean).join(' / ') || '—'}</td>
+          <td>${phaseTag(d)}</td>
+          <td style="white-space:nowrap">${d.phase === 'onboarded' ? html`<a class="small" href=${'#/terminal/' + d.clientId}>${tr('ターミナル', 'Terminal')}</a> · <a class="small" href=${'#/devices/' + d.clientId}>${tr('詳細', 'Details')}</a> · ` : nothing}
+            <rh-button variant="link" danger ?disabled=${cdBusy} @click=${() => rmCd(d.name)}>${tr('削除', 'Remove')}</rh-button></td></tr>`)}</tbody></table>` : nothing}
+      ${cd.log ? html`<details class="small" style="margin-top:8px" ?open=${cdBusy}><summary>${tr('ホストの処理ログ', 'Host log')}</summary><pre class="mode-log">${ansi(cd.log)}</pre></details>` : nothing}
+    </div>`;
     const simStates = {};
     (sim.devices || []).forEach(d => { simStates[d.phase] = (simStates[d.phase] || 0) + 1; });
     return html`
@@ -226,13 +281,15 @@ export const onboardingPage = {
           'Devices join the fleet by being powered on: the factory-installed device certificate authenticates them and the management server issues their Margo identity certificate and name.'))}
       ${specNote(html`<p>${tr('Margo の認証・認可フレームワーク（Margo Identity and Authorization Framework）は、証明書の受け取り方（installed / enrolled）を決めていますが、その手前の「最初の入力をどう届けるか」（ブートストラップ層）は、運用者の配布経路か「出荷イメージへの事前組み込み」を前提とし、メーカーの証明書を使って自動で登録する仕組み（FDO・BRSKI など）は「まだ規定していない」と明記しています。ここではその層を、仕様の enrolled 方式（証明書の発行申請を POST /enroll/v1/svid に送る）の上に、独自拡張として実装しています。デバイスの出荷イメージは全台共通で、デバイス固有の情報は工場で入れた出荷時証明書だけです。',
         'The Margo identity and authorization framework specifies acquisition (installed / enrolled); the bootstrap layer is direct placement or pre-installation, and onboarding from a manufacturer credential (FDO, BRSKI, …) is "not specified yet". This page implements it as a vendor extension on top of the enrolled mode: a generic image plus the factory-installed device certificate.')}</p>`, ['credential-provisioning §Identity Layers', 'identity-lifecycle'], tr('Margo 仕様との関係', 'Relation to the specification'))}
-      ${!ztp.available ? html`<rh-alert state="info"><h3 slot="header">${tr('flightctl モードでは flightctl の仕組みを使います', 'flightctl mode uses flightctl enrollment')}</h3><p>${tr('デバイスの flightctl エージェントが登録申請を出し、「管理サーバーの設定」の自動承認で人の操作なしに管理対象になります。', 'Agents file enrollment requests; enable auto-approval in Management server settings.')}</p></rh-alert>` : nothing}
+      ${!ztp.available ? html`<rh-alert state="info"><h3 slot="header">${tr('flightctl モードでは flightctl の仕組みを使います', 'flightctl mode uses flightctl enrollment')}</h3><p>${tr('デバイスの flightctl エージェントが登録申請を出します。受け入れ予約をしたデバイスは、申請に付いたシリアル番号を照合して自動で承認します。予約のないデバイスは「デバイス」画面で承認するか、「管理サーバーの設定」で自動承認を有効にします。', 'Agents file enrollment requests. Requests of claimed devices are approved automatically by matching their serial number; approve the others on the Devices page, or enable auto-approval in Management server settings.')}</p></rh-alert>` : nothing}
 
       <div class="grid cols-3" style="margin-bottom:8px">${[
         ['1', tr('デバイスメーカー', 'Device manufacturer'), tr('工場で出荷時証明書（シリアル番号入りの証明書）を書き込み、共通の出荷イメージを入れて出荷', 'Installs the factory device certificate and the generic image at the factory')],
         ['2', tr('プラントオペレーター', 'Plant operator'), tr('メーカーの CA を信頼し、買ったデバイスのシリアル番号を拠点・ラインと一緒に登録（受け入れ予約）', 'Trusts the manufacturer CA and claims serials with site/line')],
         ['3', tr('デバイス', 'Device'), tr('電源を入れると出荷時証明書で申請し、身元証明書と名前を受け取って、ポリシーどおりのアプリが自動で入る', 'Boots, onboards with its factory certificate, gets its identity certificate — and the policies\' apps')],
       ].map(([n, t, d]) => html`<div class="panel" style="margin:0"><div class="row"><div class="step-n">${n}</div><div><b>${t}</b><div class="small muted">${d}</div></div></div></div>`)}</div>
+
+      ${cdPanel}
 
       ${ztp.attempts.length ? html`<div class="panel" style="border-left:4px solid #dca614">
         <h3>${tr(`受け入れ待ちのデバイス（${ztp.attempts.length} 台）`, `Unclaimed devices (${ztp.attempts.length})`)}</h3>
@@ -260,9 +317,9 @@ export const onboardingPage = {
           <p class="small" style="margin-top:12px"><a href="/wfm/v1/ztp/image" download="margo-zero-touch-image.sh">${tr('共通の出荷イメージ用スクリプト ↓', 'Generic device image script ↓')}</a>
             <span class="muted">${tr('（全台同じ。トークンも名前も入っていません）', '(same for every device: no token, no name)')}</span></p></div>
 
-        <div class="panel"><h3>${tr('デバイスシミュレーター（規模の体験）', 'Device simulator (scale)')}</h3>
-          <p class="small muted">${tr('「500 台を世界中の工場へ」を体験するための模擬デバイスです。1 台ずつが本物の Margo クライアントとして、出荷時証明書でゼロタッチ登録し、相互 TLS でワークロード管理 API を使います（アプリは実際には動かさず、インストールを模擬します）。', 'Each simulated device is a real Margo client on the wire (zero-touch, Workload Management API over mutual TLS); installation is simulated.')}</p>
-          ${!sim.available ? html`<p class="small muted">${sim.error ? tr('シミュレーターに接続できません（deploy/30-margo.sh --only sim）。', 'Simulator not reachable.') : tr('standalone モードで使えます。', 'standalone mode only.')}</p>` : html`
+        <div class="panel"><h3>${tr('軽量シミュレーター（規模の体験）', 'Lightweight simulator (scale)')}</h3>
+          <p class="small muted">${tr('「500 台を世界中の工場へ」を体験するための模擬デバイスです。1 台ずつが本物の Margo クライアントとして、出荷時証明書でゼロタッチ登録し、相互 TLS でワークロード管理 API を使います。通信だけを模擬するので、アプリは実際には動かさず（インストールを模擬）、ログインもできません。', 'Each simulated device is a real Margo client on the wire (zero-touch, Workload Management API over mutual TLS). Only the protocol is simulated: installation is simulated and there is nothing to log in to.')}</p>
+          ${!sim.available ? html`<p class="small muted">${sim.error ? tr('シミュレーターに接続できません（deploy/30-margo.sh --only sim）。', 'Simulator not reachable (deploy/30-margo.sh --only sim).') : tr('standalone モードだけで使えます。模擬デバイスは Margo 管理クライアントとしてゼロタッチ登録しますが、flightctl モードではデバイスに Margo 管理クライアントを置かないためです。', 'Available in standalone mode only: simulated devices onboard zero-touch as Margo management clients, and flightctl mode runs no Margo management client on the devices.')}</p>` : html`
           <div class="row"><label class="field"><span class="lbl">${tr('台数', 'Count')}</span><input type="number" min="1" max="200" style="max-width:90px" .value=${String(simForm.count)} @input=${e => { simForm.count = e.target.value; }}></label>
             <label class="field"><span class="lbl">${tr('拠点（site）', 'Site')}</span><input type="text" style="max-width:120px" .value=${simForm.site} @input=${e => { simForm.site = e.target.value; }}></label>
             <label class="field"><span class="lbl">${tr('ライン（line）', 'Line')}</span><input type="text" style="max-width:120px" .value=${simForm.line} @input=${e => { simForm.line = e.target.value; }}></label></div>

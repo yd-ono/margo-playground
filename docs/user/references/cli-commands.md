@@ -23,8 +23,10 @@
 | [`deploy/40-publish-samples.sh`](#deploy40-publish-samplessh) | なし | サンプルのパッケージを公開してカタログに登録する |
 | [`deploy/50-edge-vms.sh`](#deploy50-edge-vmssh) | `[VM名...]` | エッジ VM を作る |
 | [`deploy/60-standalone-devices.sh`](#deploy60-standalone-devicessh) | `--update`、`[VM名...]` | VM に Margo 管理クライアントを入れる（standalone） |
-| [`deploy/70-ztp-device.sh`](#deploy70-ztp-devicesh) | `--claim`、`--site`、`--line`、`[VM名]` | ゼロタッチ登録の VM を作る（standalone） |
+| [`deploy/70-ztp-device.sh`](#deploy70-ztp-devicesh) | `--claim`、`--site`、`--line`、`--count`、`--vm [VM名]` | ゼロタッチ登録のデバイスを加える（既定はコンテナデバイス） |
+| [`deploy/container-devices.sh`](#deploycontainer-devicessh) | `add`、`remove`、`list`、`restore`、`teardown`、`helper` | コンテナデバイス（bootc のコンテナ）を加える・外す |
 | [`deploy/autostart.sh`](#deployautostartsh) | `enable`、`disable`、`status`、`--mode`、`--no-vms` | ホストの再起動後にデモを自動で起動する |
+| [`deploy/mode-switch.sh`](#deploymode-switchsh) | `install`、`remove`、`status` | 画面からデプロイモードを切り替えられるようにする |
 | [`margo-gateway`](#margo-gateway) | `serve`、`init-pki`、`publish`、`push-compose`、`factory` | Gateway 本体と、パッケージ公開・証明書の基盤・メーカー役の道具 |
 | [`margo-wfm-client`](#margo-wfm-client) | `-config` | デバイス側の Margo 管理クライアント（standalone） |
 | [`margo-device-sim`](#margo-device-sim) | なし（環境変数） | デバイスシミュレーター（standalone） |
@@ -46,10 +48,11 @@ flowchart LR
   s -->|"はい"| sd["60-standalone-devices.sh<br/>管理クライアント"]
   s -->|"いいえ"| auto["autostart.sh<br/>自動起動の登録"]
   sd --> auto
-  auto --> done(["完成"])
+  auto --> cd["container-devices.sh<br/>コンテナデバイスの復元"]
+  cd --> done(["完成"])
 ```
 
-モードによって、途中の 2 か所が分かれます。flightctl モードでは flightctl のコントロールプレーンを先に作り、standalone モードでは最後に各 VM へ管理クライアントを入れます。`70-ztp-device.sh` は `up.sh` に含まれないので、ゼロタッチ登録を試すときに別に実行します。
+モードによって、途中の 2 か所が分かれます。flightctl モードでは flightctl のコントロールプレーンを先に作り、standalone モードでは最後に各 VM へ管理クライアントを入れます。`70-ztp-device.sh` は `up.sh` に含まれないので、ゼロタッチ登録を試すときに別に実行します。すでにあるコンテナデバイスは、`up.sh` が最後にいまのモードで作り直します。
 
 ## 環境変数
 
@@ -79,7 +82,7 @@ MARGO_MODE=flightctl deploy/up.sh [VM名...]
 
 止まるのは 2 つの場合です。`MARGO_MODE` が `standalone` / `flightctl` 以外なら、`MARGO_MODE must be standalone or flightctl` と表示して止まります。別のモードがインストール済みなら、先に `deploy/uninstall.sh` を実行するよう案内します。
 
-最後に `deploy/autostart.sh enable` を呼び、ホストを再起動してもデモが立ち上がるようにします。
+最後に `deploy/autostart.sh enable` を呼び、ホストを再起動してもデモが立ち上がるようにします。続けて `deploy/mode-switch.sh install` を呼び、画面からモードを切り替えられるようにします。最後に `deploy/container-devices.sh helper install` と `restore` を呼び、画面からコンテナデバイスを加えられるようにして、すでにあるコンテナデバイスの電源を入れ直します。
 
 ## deploy/down.sh
 
@@ -91,7 +94,9 @@ deploy/down.sh [--vms] [--purge]
 
 オプションなしで実行すると、`margo-ui`、`margo-device-sim`、`margo-gateway`、`margo-prometheus`、`margo-otel-central`、`margo-registry`、`margo-flightctl-*` のコンテナを削除します。
 
-`--vms` を付けると、加えて `margo-` で始まる VM と、そのディスク・シードイメージも削除します。`--purge` は、`--vms` の内容に加えて次のものを削除します。flightctl の DB ボリューム、`.state` ディレクトリ全体、`margo-edge-direct` のネットワーク定義、podman ネットワーク `margo-net`、libvirt ネットワーク `margo-edge` です。
+コンテナデバイスはコンテナだけを削除し、工場のデータは残します。次の `deploy/up.sh` で作り直されます。
+
+`--vms` を付けると、加えて `margo-` で始まる VM と、そのディスク・シードイメージ、コンテナデバイスも削除します。`--purge` は、`--vms` の内容に加えて次のものを削除します。flightctl の DB ボリューム、`.state` ディレクトリ全体、`margo-edge-direct` のネットワーク定義、podman ネットワーク `margo-net`、libvirt ネットワーク `margo-edge` です。
 
 `down.sh` と `uninstall.sh` は似ていますが、目的が違います。`down.sh` は Gateway に撤去を頼まないので、デバイス上のワークロードと管理クライアントはそのまま残ります。Margo 層のコンテナは消しますが、データは `--purge` まで残ります。`.state/mode` も `--purge` まで残ります。つまり、一時的に止めるためのコマンドです。自動起動の登録は外します（`deploy/autostart.sh disable`）。
 
@@ -111,7 +116,7 @@ deploy/uninstall.sh [--mode standalone|flightctl] [--all] [--vms] [--purge] [-y]
 |---|---|
 | `--mode <モード>` | `.state/mode` の代わりに指定したモードを撤去。記録がなければ `margo-flightctl-api` の有無で判定 |
 | `--all` | Margo 層のコンテナ（UI、Prometheus、中央コレクター、レジストリ）も削除 |
-| `--vms` | エッジ VM も削除 |
+| `--vms` | エッジ VM とコンテナデバイスも削除 |
 | `--purge` | `--all` と `--vms` に加えて、生成したファイル・ボリューム・ネットワークをすべて削除 |
 | `-y` | 確認を省略 |
 
@@ -129,13 +134,13 @@ flowchart TD
 
 各段階の中身は次のとおりです。
 
-1. Gateway が動いていれば、standalone モードでは `DELETE /wfm/v1/simulator/devices` で模擬デバイスを消します。続けて `POST /wfm/v1/demo/reset`（`{"catalog": false}`）でフリートのポリシーとすべてのデプロイを外し、最大約 2 分（5 秒 × 24 回）待ちます。
+1. Gateway が動いていれば、standalone モードでは `DELETE /wfm/v1/simulator/devices` で模擬デバイスを消します。続けて `POST /wfm/v1/demo/reset`（`{"catalog": false, "keepDevices": true}`）でフリートのポリシーとすべてのデプロイを外し、最大約 2 分（5 秒 × 24 回）待ちます。
 2. `--vms` がなければ、`MARGO_VMS` と `MARGO_ZTP_VMS` の VM（edge-01、edge-02、gw-01、edge-03）のうち、動いているものに SSH で入って部品を削除します。対象は次のとおりです。
    - flightctl エージェントとその設定（デバイス所有者の設定 `/etc/flightctl/conf.d/50-margo-system-info.yaml` と `/usr/lib/flightctl/custom-info.d/margo*` を含む）
    - Margo 管理クライアントと OTEL コレクター（Quadlet の定義 `/etc/containers/systemd/margo-*.container` を含み、systemd の失敗状態も `reset-failed` で消します）
    - Margo のコンテナ、Compose のマニフェスト、`margo-` で始まる Kubernetes 名前空間
    - `/etc/margo`、`/var/lib/margo`、`/etc/containers/containers.conf.d/50-margo-otel.conf`
-3. `margo-gateway` を削除します（状態データは残ります）。standalone モードでは `margo-device-sim` と `.state/margo/sim` も削除します。flightctl モードでは flightctl のコンテナ、DB ボリューム、`.state/flightctl`、firewalld で開けた `7443` / `3443` も削除します。
+3. コンテナデバイスのコンテナを削除します（`deploy/container-devices.sh teardown`）。出荷時証明書と受け入れ予約は残るので、次のモードで同じ名前のまま登録し直します。`--vms` のときは、コンテナデバイスそのものを削除します。続けて `margo-gateway` を削除します（状態データは残ります）。standalone モードでは `margo-device-sim` と `.state/margo/sim` も削除します。flightctl モードでは flightctl のコンテナ、DB ボリューム、`.state/flightctl`、firewalld で開けた `7443` / `3443` も削除します。
 4. `.state/mode` を削除し、自動起動の登録を外します（`deploy/autostart.sh disable`）。
 
 最初にデモのリセットでデプロイを外すのは、デバイスが自分でワークロードを片付ける時間を取るためです。
@@ -213,10 +218,11 @@ deploy/60-standalone-devices.sh [--update] [edge-01] [edge-02] [gw-01]
 
 ## deploy/70-ztp-device.sh
 
-ゼロタッチ登録の VM を作ります（standalone モードのみ）。1 本のスクリプトで、メーカー、運用者、デバイスの 3 役を順に演じます。
+ゼロタッチ登録のデバイスを加えます。既定ではコンテナデバイスを加え、その場合は `deploy/container-devices.sh add` と同じです（どちらのモードでも使えます）。`--vm` を付けると、ゼロタッチ登録の VM を作ります（standalone モードのみ）。ここからは `--vm` の動きを説明します。1 本のスクリプトで、メーカー、運用者、デバイスの 3 役を順に演じます。
 
 ```console
-deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [edge-03]
+deploy/70-ztp-device.sh [--claim] [--site S] [--line L] [--count N]
+deploy/70-ztp-device.sh --vm [--claim] [--site S] [--line L] [edge-03]
 ```
 
 `--claim` を付けると、VM を起動する前にシリアル番号を受け入れ予約します。付けなければ、デバイスは UI の「受け入れ待ちのデバイス」に現れ、運用者が画面から受け入れる流れを試せます。
@@ -250,6 +256,39 @@ sequenceDiagram
 
 `MARGO_MODE` が `standalone` でないとき、VM 名が `MARGO_ZTP_VMS` にないとき、`margo-<VM>` がすでにあるときは、エラーで止まります。
 
+## deploy/container-devices.sh
+
+コンテナデバイスを加えたり外したりします。コンテナデバイスは、bootc の OS イメージ（`images/device`）を podman のコンテナとして起動したデバイスで、どちらのモードでもゼロタッチ登録で加わります（[コンテナデバイスで試す](../using/zero-touch-onboarding.md#コンテナデバイスで試す)）。
+
+```console
+deploy/container-devices.sh add [--count N] [--claim] [--site S] [--line L]
+deploy/container-devices.sh remove <名前>... | --all
+deploy/container-devices.sh list
+deploy/container-devices.sh restore | teardown | start-all | stop-all | build
+deploy/container-devices.sh helper install|remove
+```
+
+次の表は、サブコマンドの一覧です。
+
+| サブコマンド | 内容 |
+|---|---|
+| `add` | `N` 台（既定 1）を買って電源を入れる。`--claim` で名前を付けて受け入れ予約し、`--site` と `--line` は予約とデバイスのラベルになる |
+| `remove` | 管理サーバーからデバイスの登録と受け入れ予約を消し、コンテナと工場のデータを削除する。`--all` ですべて |
+| `list` | 名前、アドレス、シリアル番号、コンテナの状態、予約の有無、拠点とラインを表示する |
+| `restore` | 工場のデータがあるのにコンテナがないデバイスを、いまのモードで作り直す。`deploy/up.sh` が呼ぶ |
+| `teardown` | コンテナとストレージを削除し、工場のデータは残す。`deploy/uninstall.sh` と `deploy/down.sh` が呼ぶ |
+| `start-all`、`stop-all` | すべてのコンテナデバイスを起動する、または止める |
+| `build` | デバイスのイメージ `localhost/margo/device:1.0.0` を作る。`add` は、イメージがなければ自動で作る |
+| `helper install`、`helper remove` | 画面から加える仕組みを入れる、または外す。`deploy/up.sh` が `install` を呼ぶ |
+
+`add` は、メーカー、運用者、工場、デバイスの役を順に演じます。メーカー「Northstar Industrial Devices」の CA（`.state/factory/northstar`）で出荷時証明書を発行し、管理サーバーでその CA を信頼します。続けて、出荷時証明書、基盤の CA、保守用の SSH 鍵、そのモードの初回起動スクリプトを `.state/devices/<名前>/factory/` に作ります。最後に、このディレクトリをデバイスの `/usr/lib/margo-factory` に読み取り専用で渡して、コンテナを起動します。
+
+初回起動スクリプトは、standalone モードでは共通の出荷イメージ（`GET /wfm/v1/ztp/image`）です。flightctl モードでは、`GET /wfm/v1/provisioning/agent-config` で受け取った flightctl エージェントの登録設定です。この設定には、シリアル番号がラベル `margo.org/serial` として入ります。
+
+コンテナは `margo-<名前>`、ストレージのボリュームは `margo-<名前>-storage` で、ラベル `margo.device=container` が付きます。名前は `ztp-01`〜`ztp-10`、アドレスは `192.168.150.31`〜`40` です。
+
+画面から加えるときは、Gateway が `.state/margo/data/container-devices/requests/` に依頼のファイルを置きます。systemd のパスユニット `margo-container-devices.path` がそれに気づき、`/usr/local/libexec/margo-container-devices/request.sh`（リポジトリの `deploy/margo-container-devices-request.sh` のコピー）がこのコマンドを実行します。結果は同じディレクトリの `inventory.json`、`status.json`、`log.txt` に書きます。
+
 ## deploy/autostart.sh
 
 ホストの OS を再起動したあとも、デモが自動で立ち上がるようにします。`deploy/up.sh` が最後に呼ぶので、ふだんは自分で実行する必要はありません。
@@ -267,13 +306,36 @@ podman の `--restart=always` だけでは、ホストの再起動後にコン�
 1. libvirt のネットワーク `margo-edge` を起動し、ブリッジ `virbr-margo` ができるのを待ちます。Gateway のネットワーク `margo-edge-direct` がこのブリッジの上にあるからです。
 2. flightctl モードでは、DB と KV を起動し、PostgreSQL の応答を待ってから、API、worker、delta-worker、periodic を起動します。
 3. Margo 層のレジストリ、中央コレクター、Prometheus、Gateway を起動します。standalone モードではデバイスシミュレーターも起動し、最後に UI を起動します。
-4. Gateway の応答を待ってから、`margo-` で始まるエッジ VM を起動します。サーバーが先に立っているので、エージェントや管理クライアントはすぐにつながります。
+4. Gateway の応答を待ってから、コンテナデバイス（ラベル `margo.device=container`）と、`margo-` で始まるエッジ VM を起動します。サーバーが先に立っているので、エージェントや管理クライアントはすぐにつながります。
 
 VM は libvirt の自動起動ではなく、このサービスが起動します。そのため `enable` は、`margo-` で始まる VM の libvirt 自動起動を外します。`--no-vms` を付けると、コンテナだけを起動します。
+
+flightctl モードでは、ゼロタッチ登録の VM（`MARGO_ZTP_VMS`）は起動しません。VM が出荷時証明書で登録するのは standalone モードだけだからです。コンテナデバイスは、どちらのモードでも起動します。
 
 起動の本体は `/usr/local/libexec/margo-demo/start.sh`、設定は `/etc/margo-demo/autostart.env` に置きます。SELinux のもとで systemd がホームディレクトリのスクリプトを実行できないので、リポジトリの `deploy/margo-autostart.sh` をコピーしています。`systemctl stop margo-demo` を実行すると、コンテナを逆の順に止めます（VM は止めません）。
 
 `disable` はサービスと関連ファイルを削除します。`deploy/uninstall.sh` と `deploy/down.sh` が呼ぶので、撤去したあとに起動を試みることはありません。`status` は、有効かどうか、設定、今回の起動のログを表示します。
+
+## deploy/mode-switch.sh
+
+Margo Playground の画面からデプロイモードを切り替えられるようにします。`deploy/up.sh` が最後に呼ぶので、ふだんは自分で実行する必要はありません。
+
+```console
+deploy/mode-switch.sh [install]
+deploy/mode-switch.sh remove
+deploy/mode-switch.sh status
+```
+
+`install`（既定）は、systemd のパスユニット `margo-mode-switch.path` とサービス `margo-mode-switch.service` を登録します。画面で切り替えを選ぶと、Gateway が `.state/margo/data/mode-switch/request.json` を置きます。パスユニットがそれに気づいてサービスを起動し、サービスが `/usr/local/libexec/margo-mode-switch/switch-mode.sh`（リポジトリの `deploy/margo-switch-mode.sh` のコピー）を実行します。
+
+このスクリプトは、次の順に進めます。進み具合は同じディレクトリの `status.json` に、出力は `log.txt` に書きます。
+
+1. `deploy/uninstall.sh --mode <いまのモード> -y` で、いまのモードを撤去します。
+2. `MARGO_VMS` のエッジ VM を起動し、SSH で入れるまで待ちます。
+3. `MARGO_MODE=<新しいモード> SKIP_BUILD=1 deploy/up.sh` で、新しいモードを構築します。
+4. ゼロタッチ登録の VM（`MARGO_ZTP_VMS`）は、standalone モードなら工場出荷時のイメージ（`/usr/local/sbin/margo-firstboot.sh`）を実行し直し、flightctl モードなら停止します。コンテナデバイスは、手順 1 で削除され、手順 3 の `up.sh` が新しいモードで作り直します。
+
+`remove` は、ユニットと関連ファイルを削除します。`deploy/uninstall.sh --purge` と `deploy/down.sh --purge` が呼びます。`status` は、パスユニットの状態、前回の切り替えの結果、ログの末尾を表示します。
 
 ## margo-gateway
 

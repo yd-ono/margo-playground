@@ -29,6 +29,11 @@ done
 case "$ACTION" in
   enable)
     case "$MODE" in standalone|flightctl) ;; *) echo "unknown mode $MODE" >&2; exit 1 ;; esac
+    # zero-touch VMs (MARGO_ZTP_VMS) onboard only in standalone mode: do not boot them in flightctl mode
+    SKIP=""
+    if [ "$MODE" = flightctl ]; then
+      for spec in "${MARGO_ZTP_VMS[@]}"; do SKIP+="margo-${spec%% *} "; done
+    fi
     sudo install -D -m 755 "$(dirname "$0")/margo-autostart.sh" "$LIBEXEC/start.sh"
     sudo mkdir -p "$CONF"
     sudo tee "$CONF/autostart.env" >/dev/null <<E
@@ -37,6 +42,7 @@ EDGE_NET=$EDGE_NET
 EDGE_BRIDGE=$EDGE_BRIDGE
 PORT_GW_ADMIN=$PORT_GW_ADMIN
 START_VMS=$VMS
+SKIP_VMS="$SKIP"
 E
     sudo tee /etc/systemd/system/$UNIT >/dev/null <<U
 [Unit]

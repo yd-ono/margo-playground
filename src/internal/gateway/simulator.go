@@ -29,6 +29,10 @@ func simURL() string {
 var simHTTP = &http.Client{Timeout: 10 * time.Second}
 
 func (g *Gateway) apiSimulator(w http.ResponseWriter, r *http.Request) error {
+	if !g.Standalone() { // simulated devices are Margo clients onboarding zero-touch: standalone mode only
+		writeJSON(w, 200, map[string]interface{}{"available": false, "reason": "standalone-only", "devices": []interface{}{}})
+		return nil
+	}
 	resp, err := simHTTP.Get(simURL() + "/devices")
 	if err != nil {
 		writeJSON(w, 200, map[string]interface{}{"available": false, "error": err.Error(), "devices": []interface{}{}})

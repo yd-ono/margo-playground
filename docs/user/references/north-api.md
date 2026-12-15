@@ -237,11 +237,11 @@ UI の端末画面が使う、ブラウザーとの WebSocket です。クエリ
 
 ### GET /wfm/v1/provisioning/agent-config（flightctl）
 
-flightctl エージェントに渡す登録設定を作ります。クエリ `name`（必須）、`role`、`k8s=true` を受け取り、`Content-Type: application/yaml` で設定を返します。エッジ VM を作る `deploy/50-edge-vms.sh` が使います。
+flightctl エージェントに渡す登録設定を作ります。クエリ `name`（必須）、`role`、`k8s=true` を受け取り、`Content-Type: application/yaml` で設定を返します。エッジ VM を作る `deploy/50-edge-vms.sh` が使います。コンテナデバイスを作る `deploy/container-devices.sh` は、さらに `serial`、`site`、`line` を渡します。これらは、登録申請のラベル `margo.org/serial`、`site`、`line` になります。
 
 ## ゼロタッチ登録
 
-ゼロタッチ登録は、工場で証明書を入れたデバイスを、電源を入れるだけで管理サーバーに加える仕組みです。standalone モードの機能で、このデモ独自の拡張です（`ztp.go`）。使い方は [ゼロタッチ登録でデバイスを加える](../using/zero-touch-onboarding.md) を参照してください。
+ゼロタッチ登録は、工場で証明書を入れたデバイスを、電源を入れるだけで管理サーバーに加える仕組みです。このデモ独自の拡張です（`ztp.go`）。出荷時証明書での登録は standalone モードの機能ですが、受け入れ予約とコンテナデバイスは flightctl モードでも使えます。使い方は [ゼロタッチ登録でデバイスを加える](../using/zero-touch-onboarding.md) を参照してください。
 
 運用者は、まずメーカーの CA を信頼し、次に受け入れるデバイスのシリアル番号を予約します。次の表は、そのための API の一覧です。
 
@@ -343,6 +343,22 @@ sequenceDiagram
 中身は `GET /wfm/v1/clients/{id}/bootstrap` と同じ形です。違うのは、1 台ごとの情報を含まない点です。登録トークンを含まず、`client.yaml` の `clientId` は空です。その代わりに、`idevidCert: /etc/margo/idevid/device.crt` と `idevidKey: /etc/margo/idevid/device.key` を指定します。Kubernetes 用にするかどうかは、登録時の `k8s` ではなくクエリ `k8s=true` で決めます。
 
 出荷時証明書そのものはスクリプトに含まれません。出荷時証明書は、メーカーが 1 台ずつ置くものだからです。
+
+### コンテナデバイス
+
+コンテナデバイス（bootc の OS イメージを podman のコンテナとして起動したデバイス）を、画面から買って電源を入れるための API です（`containerdevices.go`）。どちらのモードでも使えます。コンテナを作るのはホストの仕事なので、Gateway は依頼のファイルを `<データ>/container-devices/requests/` に置くだけです。ホストの `deploy/container-devices.sh` が依頼を処理し、結果を `inventory.json` に書きます（[deploy/container-devices.sh](cli-commands.md#deploycontainer-devicessh)）。
+
+| メソッド | パス | 目的 | 主な応答 |
+|---|---|---|---|
+| `GET` | `/container-devices` | コンテナデバイスの一覧、処理の状態、ホストのログ | `200` |
+| `POST` | `/container-devices` | `{"count", "site", "line", "claim"}` の台数を買って電源を入れる | `202`、`422`、`503` |
+| `DELETE` | `/container-devices/{name}` | 1 台（`all` ならすべて）を外す | `202`、`404`、`503` |
+
+`GET` の応答は `{"mode", "available", "devices", "max", "status", "pending", "log"}` です。`available` は、ホスト側の仕組み（`margo-container-devices.path`）が入っていれば `true` です。`devices[]` の各要素は、`name`、`address`、`serial`、`site`、`line`、`claimed`、`mode`、`state`（コンテナの状態）に加えて、Gateway が調べた `clientId` と `phase` を持ちます。`phase` は `booting`、`waiting-for-claim`、`waiting-for-approval`（flightctl モード）、`onboarded`、`stopped` のどれかです。
+
+`POST` の `count` は 1 以上で、合計が `max`（10 台）を超えると `422` です。`site` と `line` はラベルの値として使える文字（英数字、`.`、`-`、`_`）だけを受け付けます。`claim: true` なら、シリアル番号をデバイスの名前で受け入れ予約します。ホスト側の仕組みがないときは、`POST` と `DELETE` は `503` を返します。
+
+flightctl モードでは、管理サーバーが 10 秒ごとに flightctl の登録申請を確かめます。申請のラベル `margo.org/serial` が受け入れ予約のシリアル番号と一致すれば、予約の名前とラベルで自動で承認します。
 
 ### 証明書発行サービスでの登録（参考）
 
@@ -585,7 +601,7 @@ API プレイグラウンドは、UI からデバイスになりきってワー�
 デモを初期状態に戻します。デモを何度も見せるときや、モードを切り替える前に使います。
 
 ```json
-{"catalog": false}
+{"catalog": false, "keepDevices": false}
 ```
 
 Gateway は次の順に処理し、`{deploymentsRemoved, packagesRemoved, clientsReset, simulatedRemoved, zeroTouchRemoved, steps}` を返します。
@@ -595,7 +611,7 @@ Gateway は次の順に処理し、`{deploymentsRemoved, packagesRemoved, client
 3. すべてのデプロイを `deleting` にします。デバイスが `removed` を報告した時点で記録を消し、3 分たっても残っている記録も消します。
 4. 仮想クライアント（API プレイグラウンド用）とそのデプロイ先を消します。
 5. 各クライアントの設定と送信の許可を既定値に戻し、retire したクライアントも有効に戻します。
-6. ゼロタッチ登録した実機（`zeroTouchRemoved`）は、デプロイの記録がなくなってから（最長 3 分）、クライアント、デプロイ先、受け入れ予約、登録の試行を消します。デバイスはそのあと出荷時証明書で登録をやり直し、受け入れ待ちになります。
+6. ゼロタッチ登録した実機（`zeroTouchRemoved`）は、デプロイの記録がなくなってから（最長 3 分）、クライアント、デプロイ先、受け入れ予約、登録の試行を消します。デバイスはそのあと出荷時証明書で登録をやり直し、受け入れ待ちになります。`keepDevices: true` のときは消さずに残します。`deploy/uninstall.sh` はこの指定でリセットするので、モードを切り替えても、ゼロタッチ登録したデバイスは同じ名前のまま登録し直します。
 7. メンテナンスモードとレート制限を切り、バンドルのリフレッシュヒントを 300 秒にします。
 8. `catalog: true` のときは、カタログの登録もすべて解除します。
 9. イベントログを消去します。

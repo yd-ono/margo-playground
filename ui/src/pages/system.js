@@ -1,6 +1,6 @@
 import { openReset } from './reset.js';
 import { html, nothing } from 'lit';
-import { api, state, toast, errorText, ago, fmtTime, json, code, go, empty, pageHeader, specNote, spark, isFctl } from '../lib.js';
+import { api, state, toast, errorText, ago, fmtTime, json, code, go, empty, pageHeader, specNote, spark, isFctl, env, confirmBox } from '../lib.js';
 import { tr } from '../i18n.js';
 
 // ---------------------------------------------------------------------------
@@ -12,6 +12,13 @@ const kindTag = k => ({
   'helm-chart': html`<rh-tag color="purple" compact>Helm chart</rh-tag>`,
   'container-image': html`<rh-tag variant="outline" compact>${tr('コンテナイメージ', 'container image')}</rh-tag>`,
 }[k] || html`<rh-tag variant="outline" compact>${k}</rh-tag>`);
+// same colours as kindTag, but wraps inside narrow tiles (rh-tag never wraps)
+const kindPill = k => {
+  const [c, t] = { 'application': ['red', tr('Margo アプリケーションパッケージ', 'Margo application package')],
+    'compose-component': ['cyan', 'Compose Archive'], 'helm-chart': ['purple', 'Helm chart'],
+    'container-image': ['outline', tr('コンテナイメージ', 'container image')] }[k] || ['outline', k];
+  return html`<span class="kind-pill ${c}">${t}</span>`;
+};
 
 let manualRepo = '';
 export const registryPage = {
@@ -31,7 +38,7 @@ export const registryPage = {
         'Application Packages use artifactType application/vnd.margo.app.v1+json; Compose components application/vnd.org.margo.component.compose+json.')}</p>`, ['application-registry'])}
       <div class="grid cols-4" style="margin-bottom:24px">${['application', 'compose-component', 'helm-chart', 'container-image'].map(k => html`<div class="panel" style="margin:0"><div class="kpi">
         <div class="ic ${k === 'application' ? '' : k === 'helm-chart' ? 'purple' : k === 'compose-component' ? 'blue' : 'green'}"><rh-icon set="ui" icon=${k === 'application' ? 'catalog' : k === 'container-image' ? 'container' : 'cubes'}></rh-icon></div>
-        <div><div class="v">${counts[k] || 0}</div><div class="t">${kindTag(k)}</div></div></div></div>`)}</div>
+        <div><div class="v">${counts[k] || 0}</div><div class="t">${kindPill(k)}</div></div></div></div>`)}</div>
       <div class="grid cols-2">
         <div class="panel"><h3>${tr('リポジトリを管理サーバーに登録', 'Register a repository')}</h3>
           <p class="small muted">${tr('アプリ開発者から聞いたリポジトリ名を入力すると、カタログに追加されます。', 'Enter the repository name the app developer communicated.')}</p>
@@ -51,10 +58,9 @@ export const registryPage = {
             <rh-button @click=${() => document.getElementById('pubform').requestSubmit()}>${tr('レジストリへ push', 'Push to registry')}</rh-button>
           </form></div>
       </div>
-      <div class="panel" style="padding:0"><table class="simple"><thead><tr><th>${tr('リポジトリ', 'Repository')}</th><th>${tr('種類', 'Kind')}</th><th>${tr('タグ', 'Tags')}</th><th>${tr('参照', 'Reference')}</th><th></th></tr></thead><tbody>
-        ${repos.map(r => html`<tr><td class="mono">${r.repository}</td><td>${kindTag(r.kind)}</td><td class="small">${(r.tags || []).join(', ')}</td>
-          <td class="mono tiny">${r.reference}</td>
-          <td>${r.kind === 'application' ? (r.registered ? html`<rh-button variant="link" @click=${() => go('#/catalog/' + r.repository)}>${tr('カタログで開く', 'Open in catalog')}</rh-button>` :
+      <div class="panel" style="padding:0;overflow-x:auto"><table class="simple"><thead><tr><th>${tr('リポジトリ', 'Repository')}</th><th>${tr('種類', 'Kind')}</th><th>${tr('タグ', 'Tags')}</th><th></th></tr></thead><tbody>
+        ${repos.map(r => html`<tr><td><div class="mono">${r.repository}</div><div class="mono tiny muted break">${r.reference}</div></td><td>${kindTag(r.kind)}</td><td class="small">${(r.tags || []).join(', ')}</td>
+          <td style="white-space:nowrap">${r.kind === 'application' ? (r.registered ? html`<rh-button variant="link" @click=${() => go('#/catalog/' + r.repository)}>${tr('カタログで開く', 'Open in catalog')}</rh-button>` :
             html`<rh-button variant="secondary" @click=${() => register(r.repository)}>${tr('管理サーバーに登録', 'Register')}</rh-button>`) : nothing}</td></tr>`)}
       </tbody></table></div>`;
   },
@@ -216,7 +222,76 @@ export const settingsPage = {
           <div class="row"><input type="number" min="0" style="max-width:160px" .value=${s.rateLimitPerMinute} @change=${e => save({ rateLimitPerMinute: +e.target.value })}><span class="small muted">${tr('回/分', 'per minute')}</span></div></div>
         <div class="panel"><h3>${tr('デモを最初からやり直す', 'Reset the demo')}</h3><p class="small">${tr('すべてのデプロイを削除し、設定を初期値に戻します。デバイスの登録と証明書は残ります。', 'Deletes all deployments and restores defaults. Enrollment and certificates are kept.')}</p>
           <rh-button variant="secondary" danger @click=${() => openReset(() => { location.hash = '#/'; })}>${tr('デモをリセット', 'Reset demo')}</rh-button></div>
+        <div class="panel"><h3>${tr('デプロイモード', 'Deployment mode')}</h3><p class="small">${tr(`いまは ${info.mode} モードです。standalone モードと flightctl モードは画面から切り替えられます。`, `Currently ${info.mode} mode. You can switch between standalone and flightctl mode from the UI.`)}</p>
+          <rh-button variant="secondary" @click=${() => go('#/mode')}>${tr('デプロイモードを開く', 'Open deployment mode')}</rh-button></div>
         <div class="panel"><h3>${tr('エンドポイント', 'Endpoints')}</h3><dl class="props">${Object.entries(info).map(([k, v]) => html`<dt>${k}</dt><dd class="mono small break">${v}</dd>`)}</dl></div>
       </div>`;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Deployment mode switch (vendor extension: the host helper runs deploy/uninstall.sh + deploy/up.sh)
+// ---------------------------------------------------------------------------
+const MODE_STEPS = () => [
+  ['uninstall', tr('いまのモードを撤去', 'Remove the current mode')],
+  ['vms', tr('エッジ VM を起動', 'Start the edge VMs')],
+  ['up', tr('新しいモードを構築', 'Deploy the new mode')],
+  ['ztp', tr('ゼロタッチ登録のデバイスを準備', 'Prepare zero-touch devices')],
+  ['done', tr('完了', 'Done')],
+];
+const MODES = () => ({
+  standalone: { title: tr('standalone モード', 'standalone mode'), tag: tr('既定', 'default'),
+    d: tr('Margo 仕様を完全に再現するリファレンス構成です。デバイスの Margo 管理クライアントが、ワークロード管理 API で管理サーバーとやり取りし、アプリを自分でインストールします。ゼロタッチ登録とデバイスシミュレーターも使えます。',
+      'The reference setup that reproduces the Margo specification in full: the Margo management client on each device talks to the management server over the Workload Management API and installs workloads itself. Zero-touch onboarding and the device simulator are available.') },
+  flightctl: { title: tr('flightctl モード', 'flightctl mode'), tag: '',
+    d: tr('既存のフリート管理ソフト（flightctl）を Margo 対応にする構成です。Margo ゲートウェイが上に立ち、デバイスでは flightctl エージェントだけが動きます。ゼロタッチ登録とデバイスシミュレーターは使えません。',
+      'Makes an existing fleet manager (flightctl) Margo-conformant: the Margo gateway sits on top and only the flightctl agent runs on the devices. Zero-touch onboarding and the device simulator are not available.') },
+});
+const stripAnsi = s => (s || '').replace(/\x1b\[[0-9;]*m/g, '');
+let modeWasRunning = false;
+
+export const modePage = {
+  poll: 3000,
+  async load(_, prev) {
+    try { return { m: await api('/mode-switch'), down: false }; }
+    catch { return { m: prev?.m || null, down: true }; }   // the gateway is replaced during a switch
+  },
+  view({ m, down }, _, refresh) {
+    if (!m) return html`${pageHeader(tr('デプロイモード', 'Deployment mode'), '')}<rh-alert state="warning"><h3 slot="header">${tr('管理サーバーに接続できません', 'The management server is unreachable')}</h3></rh-alert>`;
+    const st = m.status;
+    const running = !!m.pending || st?.state === 'running' || (down && modeWasRunning);
+    if (running) modeWasRunning = true;
+    // finished while this page was open: reload so every page follows the new mode
+    if (modeWasRunning && !down && st?.state === 'done' && m.mode === st.to && env.mode !== m.mode) { location.reload(); }
+    const start = async to => {
+      const ok = await confirmBox(tr(`${MODES()[to].title}に切り替えますか？`, `Switch to ${MODES()[to].title}?`),
+        tr('切り替えには 10〜20 分ほどかかります。すべてのデプロイを削除してから、管理サーバーとデバイスを新しいモードで作り直します。アプリのカタログ、証明書、デバイスの身元は残ります。途中で管理サーバーが再起動するので、しばらく接続が切れます。',
+          'This takes about 10-20 minutes. Every deployment is removed, then the management server and the devices are rebuilt in the new mode. The catalog, certificates and device identities are kept. The management server restarts on the way, so the connection drops for a while.'),
+        { ok: tr('切り替える', 'Switch'), danger: true });
+      if (!ok) return;
+      try { await api('/mode-switch', { method: 'POST', body: { mode: to } }); modeWasRunning = true; toast(tr('切り替えを開始しました', 'Mode switch started')); refresh(); }
+      catch (e) { toast(tr('切り替えを開始できませんでした', 'Could not start the switch'), errorText(e), 'danger'); }
+    };
+    const stepIdx = st ? MODE_STEPS().findIndex(([k]) => k === st.step) : -1;
+    return html`
+      ${pageHeader(tr('デプロイモード', 'Deployment mode'), tr('デモ環境の構成を、standalone モードと flightctl モードの間で切り替えます。ホストでは deploy/uninstall.sh と deploy/up.sh が順に動きます。', 'Switches the demo between standalone and flightctl mode. On the host, deploy/uninstall.sh and deploy/up.sh run in turn.'))}
+      ${!m.available ? html`<rh-alert state="info"><h3 slot="header">${tr('ホスト側の切り替えの仕組みが入っていません', 'The host-side helper is not installed')}</h3><p>${tr('ホストで deploy/mode-switch.sh install を実行してください（deploy/up.sh を実行すると入ります）。', 'Run deploy/mode-switch.sh install on the host (deploy/up.sh installs it).')}</p></rh-alert>` : nothing}
+      <div class="grid cols-2" style="margin-top:16px">${['standalone', 'flightctl'].map(k => {
+        const x = MODES()[k], cur = m.mode === k;
+        return html`<div class="panel" style=${cur ? 'border:2px solid var(--blue)' : ''}><div class="panel-h"><h3>${x.title}</h3>
+            ${x.tag ? html`<rh-tag compact variant="outline">${x.tag}</rh-tag>` : nothing}
+            ${cur ? html`<rh-tag compact color="blue">${tr('使用中', 'current')}</rh-tag>` : nothing}</div>
+          <p class="small">${x.d}</p>
+          ${cur ? nothing : html`<rh-button ?disabled=${running || !m.available} @click=${() => start(k)}><rh-icon slot="icon" set="ui" icon="sync-alt"></rh-icon>${tr('このモードに切り替える', 'Switch to this mode')}</rh-button>`}</div>`;
+      })}</div>
+      ${st || running ? html`<div class="panel"><div class="panel-h"><h3>${running ? tr('切り替え中', 'Switching') : st.state === 'done' ? tr('前回の切り替え', 'Last switch') : tr('切り替えに失敗しました', 'The switch failed')}</h3>
+          ${st ? html`<span class="small muted">${st.from || '—'} → ${st.to} · ${fmtTime(st.startedAt)}${st.finishedAt ? ` – ${fmtTime(st.finishedAt)}` : ''}</span>` : nothing}</div>
+        ${down ? html`<rh-alert state="info" variant="inline"><h3 slot="header">${tr('管理サーバーを作り直しています', 'The management server is being rebuilt')}</h3><p>${tr('接続が戻ると、続きの進み具合を表示します。', 'Progress resumes once it is back.')}</p></rh-alert>` : nothing}
+        ${st?.state === 'failed' ? html`<rh-alert state="danger" variant="inline"><h3 slot="header">${st.message}</h3><p>${tr('下のログを確認してください。ホストで deploy/mode-switch.sh status でも見られます。', 'See the log below, or run deploy/mode-switch.sh status on the host.')}</p></rh-alert>` : nothing}
+        <ol class="steps-v">${MODE_STEPS().map(([k, l], i) => {
+          const s = !st ? 'todo' : st.state === 'done' ? 'ok' : i < stepIdx ? 'ok' : i === stepIdx ? (st.state === 'failed' ? 'bad' : 'run') : 'todo';
+          return html`<li class="mstep ${s}"><span class="step-n">${s === 'ok' ? '✓' : s === 'bad' ? '!' : i + 1}</span><span>${l}</span>${s === 'run' ? html`<rh-spinner size="sm"></rh-spinner>` : nothing}</li>`;
+        })}</ol>
+        ${m.log ? html`<pre class="mode-log">${stripAnsi(m.log)}</pre>` : nothing}</div>` : nothing}`;
   },
 };

@@ -1,0 +1,38 @@
+# Margo container device: a bootc (image mode) operating system image that is
+# started as a podman container instead of being installed on a disk. It boots
+# systemd, accepts SSH logins and runs its own podman for the workloads, so it
+# behaves like the VM devices for onboarding, terminal access and application
+# deployment. OS updates (bootc switch/upgrade) need a real boot disk and are
+# not available in a container.
+#
+# The image is generic: everything device-specific (factory certificate, trust
+# anchor, maintenance key, onboarding settings) is put at /usr/lib/margo-factory
+# when the device is "manufactured" (deploy/80-container-devices.sh) and applied
+# once by margo-factory.service on the first boot.
+FROM quay.io/fedora/fedora-bootc:44
+ARG FEDORA_MIRROR=https://dl.fedoraproject.org/pub/fedora/linux
+ARG FCTL_AGENT_VERSION="1.5.0~main~120~g21e74d5bb"
+RUN sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/fedora-cisco-openh264.repo && \
+    sed -i -e 's|^metalink=|#metalink=|' -e "s|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|" /etc/yum.repos.d/fedora*.repo && \
+    printf '%s\n' '[copr-flightctl-dev]' 'name=flightctl (COPR @redhat-et/flightctl-dev)' \
+      'baseurl=https://download.copr.fedorainfracloud.org/results/@redhat-et/flightctl-dev/fedora-$releasever-$basearch/' \
+      'gpgcheck=1' 'gpgkey=https://download.copr.fedorainfracloud.org/results/@redhat-et/flightctl-dev/pubkey.gpg' 'enabled=1' \
+      > /etc/yum.repos.d/flightctl-dev.repo && \
+    dnf -y install podman-compose jq iproute procps-ng less "flightctl-agent-${FCTL_AGENT_VERSION}*" && \
+    dnf clean all && rm -rf /var/cache/dnf /var/log/dnf*
+# inside a container: podman owns the network and the root file system
+RUN systemctl disable NetworkManager.service NetworkManager-wait-online.service systemd-resolved.service \
+      bootc-fetch-apply-updates.timer bootloader-update.service ostree-remount.service avahi-daemon.service avahi-daemon.socket \
+      sssd.service systemd-homed.service systemd-homed-activate.service systemd-oomd.service systemd-oomd.socket \
+      irqbalance.service mdmonitor.service lvm2-monitor.service lvm-devices-import.path udisks2.service \
+      chronyd.service systemd-tpm2-clear.service fstrim.timer 2>/dev/null; \
+    systemctl mask systemd-remount-fs.service systemd-network-generator.service getty@tty1.service \
+      dev-hugepages.mount sys-fs-fuse-connections.mount 2>/dev/null; \
+    systemctl disable flightctl-agent.service 2>/dev/null; \
+    rm -f /etc/resolv.conf; true
+COPY images/device/margo-factory.sh /usr/libexec/margo-factory.sh
+COPY images/device/margo-factory.service /usr/lib/systemd/system/margo-factory.service
+RUN chmod 0755 /usr/libexec/margo-factory.sh && systemctl enable margo-factory.service podman.socket
+LABEL org.opencontainers.image.title="Margo container device" containers.bootc=1
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

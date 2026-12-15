@@ -4,7 +4,7 @@
 
 Suppose you are bringing 100 new devices into a factory. Logging in to each one and running a per-device bootstrap script is hard work, and there may be no one on site who can do it anyway. Zero-touch onboarding adds a device to the fleet just by powering it on. Nobody on site logs in to the device, and no per-device script is handed out.
 
-This document is for operators who want to add many devices with little effort. By the end, you will understand how zero-touch onboarding works and where it meets the Margo specification, and you will be able to try it with the UI, a real machine (VM), the simulator, and the API. Note that zero-touch onboarding is available only in standalone mode and is an extension specific to this demo (a vendor extension).
+This document is for operators who want to add many devices with little effort. By the end, you will understand how zero-touch onboarding works and where it meets the Margo specification, and you will be able to try it with the UI, container devices, a real machine (VM), the simulator, and the API. Zero-touch onboarding is an extension specific to this demo (a vendor extension). Onboarding with the factory certificate itself is a standalone-mode feature, but container devices can be added the same way in flightctl mode too ([In flightctl mode](#in-flightctl-mode)).
 
 ## The idea
 
@@ -28,7 +28,7 @@ The following table shows where each stage of zero-touch onboarding sits in the 
 
 | Stage | Implementation in this demo | Position in the specification |
 |---|---|---|
-| The certificate the manufacturer installs at the factory (factory certificate) | `margo-gateway factory`, `deploy/70-ztp-device.sh`, the simulator | Outside the specification (bootstrap layer, not specified) |
+| The certificate the manufacturer installs at the factory (factory certificate) | `margo-gateway factory`, `deploy/container-devices.sh`, `deploy/70-ztp-device.sh`, the simulator | Outside the specification (bootstrap layer, not specified) |
 | Acceptance by the operator (trusting the manufacturer and claiming devices) | `/wfm/v1/ztp/*`, "Zero-touch onboarding" in the UI | Outside the specification (a management server feature) |
 | Obtaining the identity certificate | `POST /enroll/v1/svid` (presenting the factory certificate as the TLS client certificate) | The certificate signing request exchange in enrolled mode ([issuance by certificate signing request](https://docs.margo.org/specification/identity/credential-provisioning/#issuance-by-csr)). The authentication method (factory certificate) is a vendor extension |
 | Subsequent communication and identity certificate renewal | Workload Management API (mutual TLS), renewal with the identity certificate | As specified |
@@ -39,23 +39,65 @@ The only custom part is authenticating the very first request with the factory c
 
 You work from "Zero-touch onboarding" in the menu (`#/onboarding`). This section explains the screen from top to bottom.
 
+"Add container devices (devices you can log in to)" buys container devices and powers them on: enter the count, `site`, and `line`, then click "Buy and power on". With "Claim the serials in advance" on, they onboard without an operator. The list shows each device's address, serial number, and state (booting, waiting for a claim, waiting for approval, onboarded, stopped), and onboarded devices get a link to the terminal. The next section, [Trying it with container devices](#trying-it-with-container-devices), explains them in detail.
+
 "Unclaimed devices" lists requests from devices that have no claim. It shows the serial number, the manufacturer, and the last attempt. To accept a device, enter the "Client id", `site`, and `line`, then click "Claim". If you leave the name empty, it becomes `dev-<serial number>`.
 
 "Trusted manufacturers" lists the CAs of trusted manufacturers and has an "auto-claim" switch. To add a new manufacturer, paste its PEM under "Add a manufacturer CA" and click "Trust".
 
 "Generic device image script" lets you download the script from `GET /wfm/v1/ztp/image`. It is the same for every device and contains no token or name.
 
-"Device simulator (scale)" lets you add simulated devices and "Remove all" of them, and shows the count in each state (onboarded, waiting, booting, error).
+"Lightweight simulator (scale)" lets you add simulated devices and "Remove all" of them, and shows the count in each state (onboarded, waiting, booting, error). Simulated devices only simulate the protocol, so you cannot log in to them.
 
 "Claims" is the list of claims. It shows the serial number, name, labels, state (`claimed` / `onboarded`), and who made the claim (`operator` / `auto`). Click "Remove" to delete a claim. Removing a claim leaves the record and identity certificate of an already onboarded device untouched. To take that device out, "Decommission" it on the "Devices" screen.
 
-## Trying it with a real machine (VM)
+## Trying it with container devices
 
-`deploy/70-ztp-device.sh` plays the three roles of manufacturer, operator, and device in turn, and adds the VM `edge-03` (Fedora 44, `192.168.150.13`) through zero-touch onboarding. Depending on whether you claim the device first, you can show it in two ways.
+Container devices are devices you add through zero-touch onboarding and can log in to. A bootc operating system image (`images/device`, based on Fedora 44) is started as a podman container instead of a virtual machine. systemd, SSH, and podman run inside, so applications run and you can log in from the terminal just as with the VM devices. They power on in tens of seconds, faster than creating a virtual machine.
+
+The default devices (`edge-01`, `edge-02`, `gw-01`) remain virtual machines. Use container devices when you add devices through zero-touch onboarding.
+
+Add container devices with "Add container devices" in the UI or with the following commands.
 
 ```bash
-deploy/70-ztp-device.sh                                  # Boot without a claim and accept it in the UI
-deploy/70-ztp-device.sh --claim --site Tokyo --line test-line   # Claim first, then boot
+deploy/container-devices.sh add --claim --site Tokyo --line line-1   # claim first, then power on
+deploy/container-devices.sh add --count 2 --site Osaka               # two devices without a claim
+deploy/container-devices.sh list                                     # list them
+deploy/container-devices.sh remove ztp-01                            # take one out (--all for every one)
+```
+
+Running `deploy/70-ztp-device.sh` without arguments also adds one container device.
+
+The command plays the three roles of manufacturer, operator, and device in turn.
+
+1. In the manufacturer's role, it issues a factory certificate with the serial number `NS-EC300-<6 hex digits>` from the CA of the manufacturer "Northstar Industrial Devices".
+2. In the operator's role, it trusts the manufacturer's CA on the management server. With `--claim`, it claims the serial number with the device's name (such as `ztp-01`).
+3. In the factory's role, it puts the factory certificate, the infrastructure CA, the maintenance SSH key, and the first-boot script for the current mode read-only at `/usr/lib/margo-factory` on the device.
+4. In the role of powering on, it starts the container. The first-boot service `margo-factory.service` applies the settings, and the device onboards itself.
+
+Devices are named `ztp-01` to `ztp-10`, their containers `margo-ztp-NN`, and their addresses are `192.168.150.31` to `40`. The containers join the podman network `margo-edge-direct`, which sits on the same bridge as the virtual machines, so the host and the management server see them just like the virtual machines. Up to 10 can be added.
+
+Adding the first device takes a few minutes because the device image is built. From the second one on it takes tens of seconds.
+
+### What container devices cannot do
+
+There is no boot disk, so OS updates (`bootc switch` or `bootc upgrade`) are not available. OS image updates of the device are not available in flightctl mode either. There is no Kubernetes either, so Compose is the only deployment method.
+
+The container runs in privileged mode (`--privileged`) to run podman inside the device. Use it only in a test environment such as this host.
+
+### Mode switches and container devices
+
+A mode switch recreates the container devices. Their factory certificates and claims are kept, so when they power on in the new mode they onboard again under the same name. Every application is removed during a mode switch.
+
+`deploy/uninstall.sh --vms` and `deploy/down.sh --vms` delete the container devices together with the virtual machines. After a host reboot, the autostart starts the container devices after the management server.
+
+## Trying it with a real machine (VM)
+
+`deploy/70-ztp-device.sh --vm` plays the three roles of manufacturer, operator, and device in turn, and adds the VM `edge-03` (Fedora 44, `192.168.150.13`) through zero-touch onboarding. Depending on whether you claim the device first, you can show it in two ways.
+
+```bash
+deploy/70-ztp-device.sh --vm                                        # Boot without a claim and accept it in the UI
+deploy/70-ztp-device.sh --vm --claim --site Tokyo --line test-line  # Claim first, then boot
 ```
 
 The script proceeds in the following order.
@@ -67,18 +109,18 @@ The script proceeds in the following order.
 
 With `--claim`, onboarding finishes automatically. Without it, `NS-EC300-...` appears under "Unclaimed devices". Enter a name (for example, `edge-03`), `site`, and `line`, then click "Claim"; onboarding finishes within tens of seconds and the device appears in the device list.
 
-There are a few things to keep in mind. This script works only in standalone mode. It also runs only when `margo-edge-03` does not exist yet. To recreate it, delete the VM first (`deploy/uninstall.sh --vms`, or `sudo virsh destroy margo-edge-03` followed by `sudo virsh undefine margo-edge-03 --remove-all-storage`).
+There are a few things to keep in mind. `--vm` works only in standalone mode. It also runs only when `margo-edge-03` does not exist yet. To recreate it, delete the VM first (`deploy/uninstall.sh --vms`, or `sudo virsh destroy margo-edge-03` followed by `sudo virsh undefine margo-edge-03 --remove-all-storage`).
 
 Every run issues a new serial number. The `clientId` in the device's `/etc/margo/client.yaml` stays empty, and the management server decides the name.
 
 ## Trying it at scale with the simulator
 
-To experience a scale of hundreds of devices, use the device simulator.
+To experience a scale of hundreds of devices, use the lightweight simulator. It is available in standalone mode only.
 
-1. Under "Device simulator (scale)" on "Zero-touch onboarding", enter the count, site (`site`), and line (`line`).
+1. Under "Lightweight simulator (scale)" on "Zero-touch onboarding", enter the count, site (`site`), and line (`line`).
 2. Click "Claim and power on". The simulated devices onboard through zero-touch onboarding.
 
-Each simulated device uses the certificate issuing service and the Workload Management API as a real Margo management client. For details, see [Managing fleets](managing-fleets.en.md#device-simulator).
+Each simulated device uses the certificate issuing service and the Workload Management API as a real Margo management client. It is a program that only simulates the protocol, though: applications do not really run, and you cannot log in from the terminal. To log in, use [container devices](#trying-it-with-container-devices). For details, see [Managing fleets](managing-fleets.en.md#device-simulator).
 
 ## Working with the API
 
@@ -228,13 +270,17 @@ Simulated devices are all deleted immediately by the reset.
 
 ## In flightctl mode
 
-Flightctl mode is a setup that makes existing software (flightctl) conform to the Margo specification. The devices have no Margo management client, so zero-touch onboarding is not available. The API responds as follows.
+Flightctl mode is a setup that makes existing software (flightctl) conform to the Margo specification. The devices have no Margo management client, so the flow that obtains an identity certificate with the factory certificate is not available. Instead, the device's flightctl agent files an enrollment request with flightctl.
 
-- `GET /wfm/v1/ztp` returns `"available": false`.
-- `GET /wfm/v1/ztp/image` and adding devices to the simulator return `409`.
+Container devices can be added the same way in flightctl mode. The first-boot script put in place in the factory's role becomes the flightctl agent's enrollment configuration in this mode. The enrollment request carries the factory certificate's serial number as the label `margo.org/serial`. The management server matches this label against the claims and approves the requests of claimed devices automatically. Devices without a claim wait for approval: approve them on the "Devices" screen.
+
+For the standalone-only features, the API responds as follows.
+
+- `GET /wfm/v1/ztp` returns `"available": false`. Claims can still be managed.
+- `GET /wfm/v1/ztp/image` and adding devices to the lightweight simulator return `409`.
 - Onboarding with a factory certificate returns `409` (`not-supported`).
 
-To add devices without manual steps in flightctl mode, use auto-approval under "Enrollment" in "Management server settings". Enrollment requests from the flightctl agent are then accepted automatically.
+To add every device without manual steps, including those without a claim, use auto-approval under "Enrollment" in "Management server settings".
 
 ## Related documents
 
