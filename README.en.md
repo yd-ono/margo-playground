@@ -8,9 +8,24 @@ Factory app distribution without vendor walls. Margo Playground is a demo enviro
 
 This promotional video walks through the margo.org user story on real devices in standalone mode (about 4 minutes, narrated in Japanese).
 
+## Requirements
+
+The management-side containers and the VMs that play the edge devices run together on a single Linux host. It does not have to be RHEL. Nothing uses RHEL-specific features or images that need a subscription, so any Linux that meets the conditions below should work. It has been tested on RHEL 9.6.
+
+| Item | Minimum | Recommended | Notes |
+|---|---|---|---|
+| OS | A Linux with systemd (x86_64) | RHEL 9 family, Fedora, CentOS Stream 9 or later, and so on | Tested on RHEL 9.6 (kernel 5.14). Needs podman 5.0 or later, libvirt / KVM, and firewalld |
+| CPU | 8 threads (x86_64 with virtualization support) | 12 threads or more | The VMs total 8 vCPUs. `/dev/kvm` must be available. Tested with 16 threads |
+| Memory | 24 GiB | 32 GiB or more | The VMs are allocated 14 GiB in total. edge-03 adds 2 GiB, and each container device up to 2 GiB |
+| Disk (free) | 50 GiB | 100 GiB or more | Measured: about 15 GiB for the VMs and about 8 GiB for container images. Each VM disk can grow up to 30 GiB |
+
+The software you need is `podman`, `libvirt` / KVM (`virsh`, `virt-install`, `qemu-img`), `firewalld`, `genisoimage`, `python3`, `curl`, and `ssh`. Flightctl mode also uses `helm`. Every container runs under root podman, so work as a user who can use `sudo`. You do not need Go or Node.js: builds run inside containers.
+
+An internet connection is also required to download container images, VM cloud images, RPMs, and MicroShift. Disk space is used mainly under `/var/lib/libvirt/images` and `/var/lib/containers`.
+
 ## Try it first
 
-You need a RHEL 9 host with sudo, podman, libvirt/KVM, and `helm`, plus an internet connection (to fetch images, RPMs, and MicroShift).
+Prepare a Linux host that meets the [requirements](#requirements).
 For details, see [Preparing for installation](docs/user/installing/preparing-installation.en.md).
 
 Once the host is ready, fetch the reference sources and then run the setup script.

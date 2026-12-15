@@ -10,17 +10,17 @@ Once you are ready, continue to the build instructions for either standalone mod
 
 ## Host requirements
 
-This demo puts the management-side containers and the VMs that play the edge devices together on a single RHEL 9 family host.
-It has been tested on RHEL 9.6 (kernel 5.14).
+This demo puts the management-side containers and the VMs that play the edge devices together on a single Linux host.
+It does not have to be RHEL. It has been tested on RHEL 9.6 (kernel 5.14). The OS, CPU, memory, and disk guidelines are summarized under [Requirements in the README](../../../README.en.md#requirements).
 
-You need `podman`, `libvirt` / KVM (`virsh`, `virt-install`), `firewalld`, `curl` and `ssh`.
+You need `podman` (5.0 or later), `libvirt` / KVM (`virsh`, `virt-install`, `qemu-img`), `firewalld`, `genisoimage`, `python3`, `curl` and `ssh`.
 If you build in flightctl mode, `helm` is also required.
 All containers run under root podman, so work as a user who can use `sudo`.
 
 You do not need to install Go or Node.js on the host, because every build runs inside a container.
 
 You do, however, need an internet connection: the build downloads container images, VM cloud images, RPMs and MicroShift.
-The VM images and container images take up several tens of GiB of disk space.
+The VM images and container images take up several tens of GiB of disk space (at least 50 GiB free, 100 GiB recommended).
 
 ### VM sizing
 

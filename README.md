@@ -8,9 +8,24 @@
 
 standalone モードで margo.org のユーザーストーリーを実機で体験する PR 動画です（約 4 分）。
 
+## 動作環境
+
+1 台の Linux ホストに、管理側のコンテナと、エッジデバイス役の VM をまとめて載せます。RHEL である必要はありません。RHEL 固有の機能やサブスクリプションが必要なイメージは使っていないので、次の条件を満たす Linux なら動く見込みです。動作を確かめているのは RHEL 9.6 です。
+
+| 項目 | 最小 | 推奨 | 補足 |
+|---|---|---|---|
+| OS | systemd を使う Linux（x86_64） | RHEL 9 系、Fedora、CentOS Stream 9 以降など | 動作確認は RHEL 9.6（カーネル 5.14）。podman 5.0 以降、libvirt / KVM、firewalld が必要 |
+| CPU | 8 スレッド（x86_64、仮想化支援） | 12 スレッド以上 | VM の合計は 8 vCPU。`/dev/kvm` が使えること。動作確認は 16 スレッド |
+| メモリ | 24 GiB | 32 GiB 以上 | VM の割り当ての合計は 14 GiB。edge-03 で 2 GiB、コンテナデバイス 1 台で最大 2 GiB 増える |
+| ディスク（空き） | 50 GiB | 100 GiB 以上 | 実測で VM が約 15 GiB、コンテナイメージが約 8 GiB。VM のディスクは 1 台あたり最大 30 GiB まで増える |
+
+必要なソフトウェアは `podman`、`libvirt` / KVM（`virsh`、`virt-install`、`qemu-img`）、`firewalld`、`genisoimage`、`python3`、`curl`、`ssh` です。flightctl モードでは `helm` も使います。コンテナはすべて root の podman で動くので、`sudo` を使えるユーザーで作業します。Go や Node.js は要りません。ビルドはコンテナの中で行います。
+
+コンテナイメージ、VM のクラウドイメージ、RPM、MicroShift をダウンロードするため、インターネット接続も必要です。ディスクは主に `/var/lib/libvirt/images` と `/var/lib/containers` を使います。
+
 ## まず試す
 
-RHEL 9 ホストに、sudo、podman、libvirt/KVM、`helm` と、インターネット接続（イメージ・RPM・MicroShift の取得）を用意します。
+[動作環境](#動作環境) を満たす Linux ホストを用意します。
 詳しくは [インストールの準備](docs/user/installing/preparing-installation.md) を参照してください。
 
 準備ができたら、参照ソースを取得してから構築スクリプトを実行します。
