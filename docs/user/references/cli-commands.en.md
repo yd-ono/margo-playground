@@ -62,9 +62,9 @@ A few environment variables change how the scripts behave. The table below lists
 |---|---|---|---|
 | `MARGO_MODE` | The value in `.state/mode`, or `standalone` if absent | All | Deployment mode: `standalone` or `flightctl` |
 | `SKIP_BUILD` | `0` | `30-margo.sh` | Set to `1` to skip building images that already exist (ignored with `--only`) |
-| `FEDORA_MIRROR` | `https://ftp.riken.jp/Linux/fedora` | `50-edge-vms.sh` | Repository mirror for Fedora VMs |
-| `CENTOS_MIRROR` | `https://ftp.riken.jp/Linux/centos-stream` | `50-edge-vms.sh` | Repository mirror for CentOS Stream VMs |
-| `EPEL_MIRROR` | `https://ftp.riken.jp/Linux/fedora/epel` | `50-edge-vms.sh` | EPEL mirror |
+| `FEDORA_MIRROR` | none (chosen automatically by the Fedora metalink) | `50-edge-vms.sh`, image builds | Mirror to pin the Fedora repositories to (e.g. `https://ftp.riken.jp/Linux/fedora`) |
+| `CENTOS_MIRROR` | `https://mirror.stream.centos.org` (CentOS official CDN) | `50-edge-vms.sh` | Repository mirror for CentOS Stream VMs |
+| `EPEL_MIRROR` | none (chosen automatically by the EPEL metalink) | `50-edge-vms.sh` | Mirror to pin EPEL to |
 | `MICROSHIFT_TAG` | `5.0.0_202610291612.p0_g0f0de241c_5.0.0_okd_scos.7` | `50-edge-vms.sh` | MicroShift release tag installed on `edge-02` |
 
 The fixed values that `deploy/env.sh` defines (ports, addresses, the VM list, and so on) are in the [configuration reference](configuration.en.md).

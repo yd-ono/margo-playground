@@ -17,7 +17,13 @@ VM_DIR=/var/lib/libvirt/images/margo
 V="${STATE_DIR}/vms"
 mkdir -p "$V"
 sudo mkdir -p "$VM_DIR"
-FEDORA_MIRROR="${FEDORA_MIRROR:-https://ftp.riken.jp/Linux/fedora}"
+# Package mirrors: Fedora and EPEL use the distributions' own mirror selection (metalink),
+# which picks a nearby working mirror and fails over; CentOS Stream uses its official CDN
+# (its metalink has published stale checksums). Set FEDORA_MIRROR / CENTOS_MIRROR /
+# EPEL_MIRROR (e.g. https://ftp.riken.jp/Linux/fedora) to pin one mirror instead.
+FEDORA_MIRROR="${FEDORA_MIRROR:-}"
+CENTOS_MIRROR="${CENTOS_MIRROR:-https://mirror.stream.centos.org}"
+EPEL_MIRROR="${EPEL_MIRROR:-}"
 AGENT_VERSION="1.5.0~main~120~g21e74d5bb"
 MICROSHIFT_TAG="${MICROSHIFT_TAG:-5.0.0_202610291612.p0_g0f0de241c_5.0.0_okd_scos.7}"
 
@@ -105,14 +111,18 @@ for spec in "${VMS[@]}"; do
 
   if [[ "$OS" == fedora-* ]]; then
     COPR_CHROOT='fedora-$releasever-$basearch'
-    PKG_PREP="sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/fedora-cisco-openh264.repo; sed -i -e 's|^metalink=|#metalink=|' -e 's|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|' /etc/yum.repos.d/fedora*.repo; dnf -y makecache"
+    PKG_PREP="sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/fedora-cisco-openh264.repo"
+    [ -n "$FEDORA_MIRROR" ] && PKG_PREP+="; sed -i -e 's|^metalink=|#metalink=|' -e 's|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|' /etc/yum.repos.d/fedora*.repo"
+    PKG_PREP+="; dnf -y makecache"
     PKGS="podman podman-compose jq"
     VARIANT=fedora-unknown
   else
     COPR_CHROOT='epel-9-$basearch'
-    CENTOS_MIRROR="${CENTOS_MIRROR:-https://ftp.riken.jp/Linux/centos-stream}"
-    EPEL_MIRROR="${EPEL_MIRROR:-https://ftp.riken.jp/Linux/fedora/epel}"
-    PKG_PREP="for r in baseos:BaseOS appstream:AppStream crb:CRB; do sed -i \"/^\\[\${r%%:*}\\]/,/^\\[/ s|^metalink=.*|baseurl=${CENTOS_MIRROR}/\\\$stream/\${r#*:}/\\\$basearch/os/|\" /etc/yum.repos.d/centos.repo; done; dnf -y install epel-release; sed -i -e 's|^metalink=|#metalink=|' -e 's|^#baseurl=https://download.example/pub/epel|baseurl=${EPEL_MIRROR}|' /etc/yum.repos.d/epel*.repo; sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/epel-cisco-openh264.repo; dnf -y makecache"
+    PKG_PREP=""
+    [ -n "$CENTOS_MIRROR" ] && PKG_PREP+="for r in baseos:BaseOS appstream:AppStream crb:CRB; do sed -i \"/^\\[\${r%%:*}\\]/,/^\\[/ s|^metalink=.*|baseurl=${CENTOS_MIRROR}/\\\$stream/\${r#*:}/\\\$basearch/os/|\" /etc/yum.repos.d/centos.repo; done; "
+    PKG_PREP+="dnf -y install epel-release"
+    [ -n "$EPEL_MIRROR" ] && PKG_PREP+="; sed -i -e 's|^metalink=|#metalink=|' -e 's|^#baseurl=https://download.example/pub/epel|baseurl=${EPEL_MIRROR}|' /etc/yum.repos.d/epel*.repo"
+    PKG_PREP+="; sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/epel-cisco-openh264.repo; dnf -y makecache"
     PKGS="podman podman-compose jq"
     VARIANT=centos-stream9
   fi

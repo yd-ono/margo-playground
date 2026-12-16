@@ -8,8 +8,9 @@ RUN curl -sLo /out/kubectl https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kub
     curl -sL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz -C /tmp && install -m 0755 /tmp/linux-amd64/helm /out/helm
 
 FROM registry.fedoraproject.org/fedora-minimal:44
-ARG FEDORA_MIRROR=https://ftp.riken.jp/Linux/fedora
-RUN sed -i -e 's|^metalink=|#metalink=|' -e "s|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|" /etc/yum.repos.d/*.repo && \
+# empty: keep the distribution's own mirror selection (metalink); set to pin one mirror
+ARG FEDORA_MIRROR=
+RUN { [ -z "${FEDORA_MIRROR}" ] || sed -i -e 's|^metalink=|#metalink=|' -e "s|^#baseurl=http://download.example/pub/fedora/linux|baseurl=${FEDORA_MIRROR}|" /etc/yum.repos.d/*.repo; } && \
     microdnf install -y --disablerepo=fedora-cisco-openh264 podman-remote podman-compose ca-certificates && microdnf clean all && \
     ln -sf /usr/bin/podman-remote /usr/local/bin/podman
 COPY --from=build /out/margo-wfm-client /usr/local/bin/margo-wfm-client

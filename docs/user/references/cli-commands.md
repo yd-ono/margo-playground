@@ -62,9 +62,9 @@ flowchart LR
 |---|---|---|---|
 | `MARGO_MODE` | `.state/mode` の値、なければ `standalone` | 全体 | デプロイモード。`standalone` か `flightctl` |
 | `SKIP_BUILD` | `0` | `30-margo.sh` | `1` にすると、すでにあるイメージのビルドを省きます（`--only` 指定時は無視） |
-| `FEDORA_MIRROR` | `https://ftp.riken.jp/Linux/fedora` | `50-edge-vms.sh` | Fedora VM のリポジトリのミラー |
-| `CENTOS_MIRROR` | `https://ftp.riken.jp/Linux/centos-stream` | `50-edge-vms.sh` | CentOS Stream VM のリポジトリのミラー |
-| `EPEL_MIRROR` | `https://ftp.riken.jp/Linux/fedora/epel` | `50-edge-vms.sh` | EPEL のミラー |
+| `FEDORA_MIRROR` | なし（Fedora の metalink で自動選択） | `50-edge-vms.sh`、イメージのビルド | Fedora のリポジトリを固定するミラー（例: `https://ftp.riken.jp/Linux/fedora`） |
+| `CENTOS_MIRROR` | `https://mirror.stream.centos.org`（CentOS 公式の配信網） | `50-edge-vms.sh` | CentOS Stream VM のリポジトリのミラー |
+| `EPEL_MIRROR` | なし（EPEL の metalink で自動選択） | `50-edge-vms.sh` | EPEL を固定するミラー |
 | `MICROSHIFT_TAG` | `5.0.0_202610291612.p0_g0f0de241c_5.0.0_okd_scos.7` | `50-edge-vms.sh` | `edge-02` に入れる MicroShift のリリースタグ |
 
 `deploy/env.sh` が定義する固定値（ポート、アドレス、VM の一覧など）は[設定リファレンス](configuration.md)にあります。

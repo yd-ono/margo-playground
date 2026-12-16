@@ -65,7 +65,7 @@ inventory() { # for the gateway / UI
 
 build() {
   log "building the container device image $IMG (bootc base image, images/device)"
-  $P build -q --build-arg FEDORA_MIRROR="${FEDORA_MIRROR:-https://dl.fedoraproject.org/pub/fedora/linux}" \
+  $P build -q --build-arg FEDORA_MIRROR="${FEDORA_MIRROR:-}" \
     -f "$MARGO_ROOT/images/device/Containerfile" -t "$IMG" "$MARGO_ROOT" >/dev/null
 }
 
