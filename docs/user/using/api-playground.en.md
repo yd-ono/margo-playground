@@ -41,6 +41,15 @@ Deploy with "→ Deploy to ui-playground from the catalog" on the page, and you 
 The requests are divided into four groups that follow a device's life.
 A device reports its capabilities (1), receives instructions (2) and reports the results (3). Underlying all of these is identity verification (4).
 
+The screen below has "Get the State Manifest" from group 2 selected.
+
+![The API playground, with the request list, the send line, the certificate choice and Add header numbered](../../images/screens/en/playground.png)
+
+- ① The requests you can try. Click one to load it on the right.
+- ② The method and path. You can edit them before clicking "Send".
+- ③ Choose the certificate to send with. Besides the valid one, you can choose certificates that will be rejected.
+- ④ "Add header" adds a header to send.
+
 The following table lists the requests you can try and what each one lets you check. Links to the relevant parts of the specification are included.
 
 | Group | Request | What it checks | Specification |
@@ -71,6 +80,14 @@ Send the second request with the ETag returned by the first, and you get 304. Th
 The result area shows what was actually sent and what came back (status, headers and body).
 Margo responses carry a lot of meaning in their headers, so the main headers come with explanations on screen.
 
+The screen below is the result of fetching the State Manifest.
+
+![The result of a request, with the status, the response headers and the response body numbered](../../images/screens/en/playground-response.png)
+
+- ① The status. It also shows the certificate you sent and the ID in the management server's certificate.
+- ② The response headers. The main ones have their meaning on the right.
+- ③ The response body.
+
 The following table lists the most important headers and what they mean.
 
 | Header | Meaning |
@@ -93,6 +110,11 @@ So the specification defines rules for the management server to tell devices whe
 
 You can try these rules with the switches in "Management server settings".
 When a switch is on, retry instructions are returned both for requests from the playground and for requests from devices.
+
+![The Management server settings, with maintenance mode and rate limiting numbered](../../images/screens/en/settings.png)
+
+- ① Turn on the "Maintenance mode" switch and the management server returns 503.
+- ② Enter a number of requests per minute under "Rate limiting" and requests beyond it get 429. 0 means no limit.
 
 Turn on "Maintenance mode — 503", and the management server returns 503.
 The response includes `Retry-After`, `retryable: true` and `backoffStrategy: exponential`.

@@ -246,13 +246,16 @@ The diagram below shows the states the environment can be in and the commands th
 
 ```mermaid
 stateDiagram-v2
+    direction LR
     state "Margo layer only" as MargoLayerOnly
     [*] --> standalone: deploy/up.sh
-    standalone --> MargoLayerOnly: deploy/uninstall.sh
-    MargoLayerOnly --> flightctl: MARGO_MODE=flightctl deploy/up.sh
-    flightctl --> MargoLayerOnly: deploy/uninstall.sh
-    MargoLayerOnly --> standalone: deploy/up.sh
+    standalone --> MargoLayerOnly: uninstall.sh
+    MargoLayerOnly --> standalone: up.sh
+    MargoLayerOnly --> flightctl: MARGO_MODE=flightctl up.sh
+    flightctl --> MargoLayerOnly: uninstall.sh
 ```
+
+`up.sh` and `uninstall.sh` in the diagram are both scripts in `deploy/`.
 
 There is no arrow going directly between standalone and flightctl. The environment always passes through the "Margo layer only" state.
 

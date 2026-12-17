@@ -246,12 +246,15 @@ MARGO_MODE=flightctl deploy/up.sh      # 別のモードで構築
 
 ```mermaid
 stateDiagram-v2
+    direction LR
     [*] --> standalone: deploy/up.sh
-    standalone --> Margo層だけ: deploy/uninstall.sh
-    Margo層だけ --> flightctl: MARGO_MODE=flightctl deploy/up.sh
-    flightctl --> Margo層だけ: deploy/uninstall.sh
-    Margo層だけ --> standalone: deploy/up.sh
+    standalone --> Margo層だけ: uninstall.sh
+    Margo層だけ --> standalone: up.sh
+    Margo層だけ --> flightctl: MARGO_MODE=flightctl up.sh
+    flightctl --> Margo層だけ: uninstall.sh
 ```
+
+図の `up.sh` と `uninstall.sh` は、どちらも `deploy/` にあるスクリプトです。
 
 standalone と flightctl のあいだを直接行き来する矢印はありません。必ず「Margo 層だけ」の状態を通ります。
 

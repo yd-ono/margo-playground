@@ -186,12 +186,20 @@ So the gateway implements a procedure that temporarily trusts the old and new CA
 ```mermaid
 stateDiagram-v2
     [*] --> idle
-    idle --> published: publish (create successor CAs and put both old and new in the bundle)
-    published --> published: wait for propagation (each client fetches the new bundle)
-    published --> idle: abort (withdraw the successor CAs)
-    published --> switched: switch (move issuance to the successor CA and ask all clients to renew)
-    switched --> idle: retire (retire the old CAs and make the successors current)
+    idle --> published: publish
+    published: published
+    published: wait for propagation (each client fetches the new bundle)
+    published --> idle: abort
+    published --> switched: switch
+    switched --> idle: retire
 ```
+
+What each operation does:
+
+- publish: creates the successor CAs and puts both old and new in the bundle.
+- abort: withdraws the successor CAs.
+- switch: moves issuance to the successor CA and asks all clients to renew.
+- retire: retires the old CAs and makes the successors current.
 
 You can turn back only while in `published`; once you move to `switched`, the only way is forward. The steps are triggered with `POST /wfm/v1/identity/rotation/{step}` (`step` is `publish`, `switch`, `retire`, or `abort`), and the current status is available from `GET /wfm/v1/identity/rotation`.
 

@@ -3,10 +3,59 @@
 import { html } from 'lit';
 import { pageHeader, state, specRef } from '../lib.js';
 import { tr } from '../i18n.js';
+import { openManual } from '../manual.js';
 
 const KEY = 'margo.tour';
 const done = () => new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
 function toggle(id) { const s = done(); s.has(id) ? s.delete(id) : s.add(id); localStorage.setItem(KEY, JSON.stringify([...s])); state.rerender(); }
+
+// The manual section that explains each item: [page, Japanese heading, English heading].
+const US = 'user/using/user-stories', CAT = 'user/using/managing-catalog', DEP = 'user/using/deploying-applications',
+  PG = 'user/using/api-playground', DEV = 'user/using/managing-devices', ID = 'user/using/managing-identity',
+  OBS = 'user/using/observability';
+const MANUAL = {
+  'us-apps': [US, '① 2 つのベンダーの 2 つのアプリを見つける', '① Discover two apps from two vendors'],
+  'us-poc': [US, '② テストラインで効果を確かめる', '② Prove the benefit on a test line'],
+  'us-scale': [US, '③ 世界中の工場に展開する', '③ Roll out to factories around the world'],
+  'us-tools': [US, '④ 配布・更新・保守の道具を減らす', '④ Reduce the tools for distribution, updates, and maintenance'],
+  'us-pane': [US, '⑤ フリート全体を一か所で見る', '⑤ See the whole fleet in one place'],
+  'us-auto': [US, '⑥ 決まった作業を自動化する', '⑥ Automate routine tasks'],
+  'us-dev': [US, 'アプリ開発者', 'App developer'],
+  'us-oem': [US, 'デバイスメーカー', 'Device manufacturer'],
+  'us-fms': [US, 'フリート管理ソフトのベンダー', 'Fleet management software vendor'],
+  'us-si': [US, 'システムインテグレーター', 'System integrator'],
+  'us-mb': [US, '機械メーカー', 'Machine builder'],
+  ad: [CAT, 'アプリの詳細を確かめる', "Checking an application's details"],
+  pkg: [CAT, 'パッケージを公開する', 'Publishing a package'],
+  tech: [CAT, 'アプリの詳細を確かめる', "Checking an application's details"],
+  ext: [CAT, '独自拡張の扱い', 'How vendor extensions are handled'],
+  params: [DEP, '設定値の入力ルール', 'Input rules for settings'],
+  placement: [DEP, 'デプロイ先の判定', 'Assessing the target'],
+  yaml: [DEP, 'YAML で入力する', 'Entering YAML'],
+  update: [DEP, '設定を変える・アップグレードする', 'Reconfiguring and upgrading'],
+  delete: [DEP, '削除する', 'Removing a deployment'],
+  manifest: [PG, '試せる要求', 'Requests you can try'],
+  bundle: [PG, '試せる要求', 'Requests you can try'],
+  status: [DEP, '状態の移り変わり', 'State transitions'],
+  codes: [DEV, '配下の機器（see-thru gateway）', 'Child devices (see-thru gateway)'],
+  profile: [DEV, 'デバイスの詳細を見る', 'Viewing device details'],
+  gateway: [DEV, '配下の機器（see-thru gateway）', 'Child devices (see-thru gateway)'],
+  mapping: [PG, '試せる要求', 'Requests you can try'],
+  downtime: [DEV, '確認の間隔と停止時間を設定する', 'Setting the polling interval and downtime'],
+  mtls: [PG, '試せる要求', 'Requests you can try'],
+  problem: [PG, '応答の見方', 'Reading the responses'],
+  retry: [PG, '再試行の挙動を試す', 'Trying retry behavior'],
+  monitor: ['user/using/ui-overview', '通信モニター', 'Interface monitor'],
+  'bundle-disc': [ID, '信頼の仕組み', 'How trust works'],
+  csr: [ID, '証明書の発行申請に手動で署名する', 'Signing certificate signing requests manually'],
+  rotation: [ID, 'ルート CA を切り替える', 'Rotating the root CA'],
+  policy: [ID, '通信を停止して確かめる', 'Checking by stopping communication'],
+  otel: [OBS, 'データの流れ', 'How the data flows'],
+  export: [OBS, '送信を許可する', 'Allowing export'],
+  k8s: [OBS, '確認できるデータ', 'Data you can see'],
+  conf: ['user/using/conformance-testing', '実行する', 'Running the checks'],
+};
+const manualFor = id => { const m = MANUAL[id]; if (m) openManual(m[0], tr(m[1], m[2])); };
 
 const STORY = tr('margo.org のユーザーストーリー', 'margo.org user story');
 const SECTIONS = () => [
@@ -85,8 +134,8 @@ export const page = {
     const p = tourProgress();
     return html`
       ${pageHeader(tr('Margo 仕様ツアー', 'Margo specification tour'),
-        tr('Margo 仕様のすべての内容を、このデモで実際に試せます。「体験する」を押すとその画面へ移動します。試したらチェックを付けましょう（進み具合はこのブラウザに保存されます）。',
-          'Every area of the Margo specification, experienced in this demo. Open each item and tick it when done (saved in this browser).'))}
+        tr('Margo 仕様のすべての内容を、このデモで実際に試せます。「体験する」を押すと、その画面と操作のマニュアルが左右に並んで開きます。マニュアルだけ読むときは「マニュアル」を押します。試したらチェックを付けましょう（進み具合はこのブラウザに保存されます）。',
+          'Every area of the Margo specification, experienced in this demo. "Try" opens the screen with its manual side by side; "Manual" shows only the manual. Tick each item when done (saved in this browser).'))}
       <div class="panel"><div class="row between"><b>${tr(`${p.done} / ${p.total} 項目を体験済み`, `${p.done} / ${p.total} experienced`)}</b>
         <button class="btn secondary" style="min-height:30px;padding:2px 12px;font-size:.8rem" @click=${() => { localStorage.removeItem(KEY); state.rerender(); }}>${tr('リセット', 'Reset')}</button></div>
         <div class="progressbar" style="margin-top:8px"><div style=${`width:${p.total ? p.done / p.total * 100 : 0}%`}></div></div></div>
@@ -95,7 +144,10 @@ export const page = {
         ${s.items.map(i => html`<div class="tour-item ${d.has(i.id) ? 'done' : ''}">
           <input type="checkbox" .checked=${d.has(i.id)} @change=${() => toggle(i.id)} aria-label=${tr('体験済み', 'done')}>
           <div><div class="ttl">${i.t}</div><div class="small muted">${i.d}</div><div style="margin-top:4px">${specRef(i.ref)}</div></div>
-          <a class="cta-btn" style="border:1px solid var(--blue);color:var(--blue);padding:4px 12px;font-size:.85rem" href=${i.href}>${tr('体験する', 'Try')} →</a>
+          <div class="tour-acts">
+            <a class="cta-btn" style="border:1px solid var(--blue);color:var(--blue);padding:4px 12px;font-size:.85rem" href=${i.href} @click=${() => manualFor(i.id)}>${tr('体験する', 'Try')} →</a>
+            ${MANUAL[i.id] ? html`<button class="tour-manual" @click=${() => manualFor(i.id)} title=${tr('この項目のマニュアルだけを開く', 'Open only the manual for this item')}><rh-icon set="ui" icon="book-closed"></rh-icon>${tr('マニュアル', 'Manual')}</button>` : ''}
+          </div>
         </div>`)}</div>`)}</div>`;
   },
 };

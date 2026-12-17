@@ -30,6 +30,16 @@ The UI wizard builds the deployment instruction for you as you choose the applic
 4. Fill in the settings form. The form is built from `configuration.sections` in the application description (`margo.yaml`), and the input rules are checked as you type.
 5. Review "Resulting ApplicationDeployment" and "Digest (preview)" on the right, then click "Deploy".
 
+The screen below is the wizard opened for Hello World 1.1.0 (step 2).
+
+![The first screen of the deploy wizard, with the input mode, the progress, the deployment profile, Next and the resulting instruction numbered](../../images/screens/en/deploy-profile.png)
+
+- ① The input mode. Switch between "Form" and "YAML" ([Entering YAML](#entering-yaml)).
+- ② The wizard's progress. It goes through "Technology", "Target", "Configure" and "Review".
+- ③ The candidate deployment profiles. Click one to choose it. The number of eligible devices is also shown.
+- ④ "Next" moves to the next stage. "Back" returns to the previous one.
+- ⑤ The resulting deployment instruction. Once you choose a target, it changes to what the management server would actually create.
+
 ### Assessing the target
 
 In step 3, the management server checks the placement constraints in the application description ([PlacementConstraints Attributes](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes)).
@@ -38,13 +48,38 @@ First, it checks whether the device supports the chosen method. For example, if 
 
 A gateway-type device also appears as a candidate labeled "gateway · autonomous". If you choose it, the target becomes `gw-01/*`.
 
+The screen below is choosing a target for Vision Inspector, which requires a camera.
+
+![Choosing a target, with the application's conditions, an ineligible device and an unmet expression numbered](../../images/screens/en/deploy-target.png)
+
+- ① The conditions the application requires. Every expression in a rule set must hold.
+- ② A device that does not meet them is marked "not eligible" and cannot be chosen.
+- ③ Unmet expressions get a ✗ and a reason. In this example, the device reports no camera.
+
+At the bottom of the screen, "Allow ineligible targets" lets you choose such devices anyway. It is there to show how the device itself rejects the deployment.
+
 ### Input rules for settings
 
 The form in step 4 checks values on the spot against the input rules written in the application description ([Schema Attributes](https://docs.margo.org/specification/applications/application-description/#schema-attributes)). It checks required fields, whether empty values are allowed, length, regular expressions, ranges, precision, choices, multiple selection, and on/off values.
 
+The screen below is filling in Hello World's settings for edge-03.
+
+![The Configure screen, with the deployment name, the application settings and the resulting instruction numbered](../../images/screens/en/deploy-settings.png)
+
+- ① The deployment's name and namespace. If you leave them empty, the management server chooses a name.
+- ② The application's settings. They are built from the configuration screens in `margo.yaml`, and each field shows its input rules.
+- ③ The YAML and digest the management server would actually create for your input. If a value breaks an input rule, the reason appears here.
+
+If the chosen device already uses the same host port, "Host port conflict" appears above the form. Click "Use free port …" to switch to a free number.
+
 ### Entering YAML
 
 Instead of using the form, you can write the deployment instruction directly. Switch "Input mode" to "YAML".
+
+![Entering YAML, with the input mode switch and the YAML editor numbered](../../images/screens/en/deploy-yaml.png)
+
+- ① The input mode switched to "YAML".
+- ② The editor for the instruction's YAML. It starts with a template for the application. "What each field means" on the right explains each field.
 
 After editing the YAML, click "Validate & sync" to check it. If there are no problems, the form is updated to match the YAML. Click "Deploy this YAML" to deploy with the contents of the YAML.
 
@@ -71,7 +106,22 @@ If you want to try the sample applications, the following combinations are easy 
 
 ## Checking the status
 
-After deploying, open the deployment on the "Deployments" screen. If the list is long, narrow it down with "Filter by state".
+After deploying, open the deployment on the "Deployments" screen.
+
+![The Deployments list, with Deploy from catalog, Filter by state and a deployment card numbered](../../images/screens/en/deployments.png)
+
+- ① "Deploy from catalog" opens the application catalog.
+- ② "Filter by state" narrows the list down by state.
+- ③ A deployment card. The state reported by the device is drawn as a line through "pending → installing → installed". Click the card to open the details.
+
+The details look like this.
+
+![The deployment details, with Check on the device, Reconfigure, Delete and the state progress numbered](../../images/screens/en/deployment-detail.png)
+
+- ① "Check on the device" opens the terminal of the target device.
+- ② "Reconfigure / upgrade" changes the settings or the version ([Reconfiguring and upgrading](#reconfiguring-and-upgrading)).
+- ③ "Delete" removes the deployment from the state manifest ([Removing a deployment](#removing-a-deployment)).
+- ④ The progress of the state reported by the device. The tabs below show more detail.
 
 The "State" tab on the details screen shows the overall and per-component state reported by the device, the version of the list the device adopted (`adoptedManifestVersion`), the state history, and any errors. The "Configuration & YAML" tab shows the YAML of the deployment instruction; the sha256 of these bytes is the digest. The "Desired state" tab shows whether the deployment is in the list, the URL the device fetches it from, and the current digest.
 
@@ -83,14 +133,15 @@ Deployment states are defined in [Status Attributes](https://docs.margo.org/spec
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending: Deployment instruction created
+  direction LR
+  [*] --> pending: Instruction created
   pending --> installing: Device receives it
-  installing --> installed: Installation succeeded
-  installing --> failed: Installation failed
+  installing --> installed: Succeeded
+  installing --> failed: Failed
   installed --> installing: Reconfigure or upgrade
-  failed --> installing: Fix settings and reapply
-  installed --> removing: Removed from the State Manifest
-  failed --> removing: Removed from the State Manifest
+  failed --> installing: Fix and reapply
+  installed --> removing: Removed from the list
+  failed --> removing: Removed from the list
   removing --> removed: Cleanup finished
   removed --> [*]: Record purged
 ```
@@ -131,6 +182,10 @@ As explained earlier, removal in Margo is communicated by taking the deployment 
 1. In the deployment details, click "Delete". The management server removes the deployment from the State Manifest.
 2. The device notices the change in the list and cleans up the application, reporting `removing` and then `removed`.
 3. Once a record is `removed`, click "Purge record" to clear it from the list.
+
+A device reports `removed` only for deployments it knows. For example, a deployment created and deleted while the management client was being reinstalled never reached the device. Left alone, it would stay in removing for ever.
+
+So when the device keeps fetching the list without the deployment but reports nothing about it after the deletion, the management server treats it as removed. It waits 2 minutes or four times the polling interval, whichever is longer. The state history records "settled by the management server", and the interface monitor shows it on the `gateway` channel. If the device has reported `removing`, the management server keeps waiting for the device's report as before.
 
 ## What happens behind the scenes
 

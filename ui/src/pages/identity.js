@@ -69,10 +69,10 @@ export const page = {
             <dt>${tr('証明書の申請先', 'Enrollment endpoint')}</dt><dd class="mono small">${id.enrollmentUrl}</dd></dl></div>
           <div class="panel"><h3>${tr('受け入れリスト（通信を許可するクライアント）', 'Accepted-client policy')}</h3>
             <p class="small muted">${tr('管理サーバーが通信を許可するクライアントの一覧です。正しい証明書を持っていても、この一覧に載っていなければ通信できません。', 'Explicit list of client identities this management server authorizes. A valid certificate alone is not sufficient.')}</p>
-            <table class="simple"><thead><tr><th>${tr('クライアント ID', 'Client ID')}</th><th>${tr('受け取り方', 'Acquisition')}</th><th>${tr('期限', 'Certificate expiry')}</th><th>${tr('状態', 'Status')}</th></tr></thead><tbody>
-            ${devices.map(d => html`<tr><td><a href=${'#/devices/' + d.clientId}>${d.clientId}</a><div class="mono tiny muted">${d.spiffeId}</div></td>
+            <div style="overflow-x:auto"><table class="simple"><thead><tr><th>${tr('クライアント ID', 'Client ID')}</th><th>${tr('受け取り方', 'Acquisition')}</th><th>${tr('期限', 'Expires')}</th><th>${tr('状態', 'Status')}</th></tr></thead><tbody>
+            ${devices.map(d => html`<tr><td><a href=${'#/devices/' + d.clientId}>${d.clientId}</a><div class="mono tiny muted break">${d.spiffeId}</div></td>
               <td>${modeTag(d.acquisitionMode)}</td><td class="small">${ago(d.svidNotAfter)}</td>
-              <td>${d.status === 'active' ? html`<rh-tag color="green" compact>${tr('許可', 'accepted')}</rh-tag>` : html`<rh-tag color="red" compact>${d.status}</rh-tag>`}</td></tr>`)}</tbody></table></div>
+              <td>${d.status === 'active' ? html`<rh-tag color="green" compact>${tr('許可', 'accepted')}</rh-tag>` : html`<rh-tag color="red" compact>${d.status}</rh-tag>`}</td></tr>`)}</tbody></table></div></div>
         </div>
         <div class="grid cols-2">
           <div>${specNote(html`<p>${tr('信頼する CA の一覧（SPIFFE バンドル）です。/.well-known/spiffe/bundle.json で公開し、デバイスにはファイルとしても届けます。', 'SPIFFE bundle served at /.well-known/spiffe/bundle.json (a JSON Web Key Set); also delivered statically.')}</p>`, ['trust-bundle-and-discovery'])}${json(id.bundle, { title: 'SPIFFE bundle' })}</div>

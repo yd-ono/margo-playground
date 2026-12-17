@@ -3,7 +3,11 @@ WORKDIR /ui
 COPY ui/package.json ./
 RUN npm install --no-audit --no-fund --loglevel=error
 COPY ui/ .
-RUN node build.mjs
+# the manual pane serves these documents
+COPY docs/user /docs/user
+COPY docs/developer /docs/developer
+COPY docs/images /docs/images
+RUN DOCS_DIR=/docs node build.mjs
 
 FROM registry.access.redhat.com/ubi9/nginx-124
 COPY ui/nginx.conf /etc/nginx/nginx.conf

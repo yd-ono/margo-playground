@@ -48,7 +48,15 @@ Labels starting with `margo.org/` (`margo.org/role`, `margo.org/onboarding`, `ma
 
 ## Reading the Fleet screen
 
-The "Fleet" screen gives you the whole fleet at a glance. Let's go through it from top to bottom.
+The "Fleet" screen gives you the whole fleet at a glance. Here is the whole screen first; then we go through it from top to bottom.
+
+![The Fleet screen, with New policy, the summary counts, the per-site health, the update window and the pattern import numbered](../../images/screens/en/fleet.png)
+
+- ① "New policy" opens the form for a new policy ([Distributing with policies](#distributing-with-policies)).
+- ② Summary counts for the whole fleet.
+- ③ Health per site. For each site and line, it shows the devices online, the deployment states and the running versions.
+- ④ Choose a site, enter the hours, and click "Apply window" ([Update window per site](#update-window-per-site)).
+- ⑤ Paste a deployment pattern's JSON and click "Import" ([Exporting and importing deployment patterns](#exporting-and-importing-deployment-patterns)).
 
 At the top, you see the counts of "devices online", "sites", "deployments installed", and "policies".
 
@@ -70,6 +78,15 @@ A policy is a rule that says "run this application, with this version and these 
    - Devices per wave (0 = all): the number of devices in one wave of a staged rollout (`batchSize`). With 0, all devices are updated at once.
    - Parameter values (JSON): the application's parameters (for example, `{"plantId": "OSK-01"}`).
 3. Click "Save and roll out".
+
+The screen below appears after you click "New policy".
+
+![The policy form, with the application, the target site, the target line and Save and roll out numbered](../../images/screens/en/fleet-policy.png)
+
+- ① Choose the application to distribute. The version and deployment profile choices follow the chosen application.
+- ② Choose the target site (the `site` label).
+- ③ Choose the target line (the `line` label).
+- ④ "Save and roll out" saves the policy and starts rolling it out at once. To give up, click "Cancel" next to it.
 
 When you save, the management server immediately compares the policy with the actual deployments. After that, it keeps reconciling about every 8 seconds.
 

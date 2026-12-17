@@ -71,6 +71,12 @@ The VMs, the certificate infrastructure (CAs and keys), the catalog and the regi
 
 You can run the same switch from the Margo Playground UI. Open "Deployment mode" in the menu and press "Switch to this mode" on the mode that is not in use. Press "Switch" in the confirmation dialog to start.
 
+![The Deployment mode page, with Switch to this mode on the unused mode numbered](../../images/screens/en/mode.png)
+
+- ① "Switch to this mode" on the mode that is not in use. The mode in use is marked "current".
+
+"Last switch" at the bottom of the page shows the progress of each stage of the switch and its log.
+
 Behind the page, the same commands as above run. The Gateway lives in a container and cannot operate the host's podman or VMs. So the Gateway only drops a switch request file into its data directory (`.state/margo/data/mode-switch/request.json`). When systemd on the host (`margo-mode-switch.path`) notices the file, it runs `deploy/uninstall.sh --mode <current mode> -y`, starts the VMs, and then runs `MARGO_MODE=<new mode> deploy/up.sh`.
 
 The Gateway itself is rebuilt during the switch, so the page loses the management server for a while. Progress and the log are written next to the request file, so the page picks up where it left off once the Gateway is back. When the switch finishes, the page reloads and everything, including the architecture diagram, shows the new mode.

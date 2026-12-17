@@ -45,23 +45,25 @@ The following diagram shows the networks created inside the host and what connec
 ```mermaid
 flowchart TB
   subgraph host["Host (RHEL 9)"]
-    subgraph pnet["podman network margo-net<br/>10.89.150.0/24"]
+    GW["margo-gateway<br/>Workload Management API"]
+    subgraph pnet["podman network margo-net (10.89.150.0/24)"]
       UI["margo-ui"]
       REG["margo-registry"]
       OBS["margo-otel-central<br/>margo-prometheus"]
       SIM["margo-device-sim<br/>(standalone)"]
       FC["margo-flightctl-*<br/>(flightctl)"]
     end
-    GW["margo-gateway<br/>Workload Management API 192.168.150.2:443"]
   end
-  subgraph enet["libvirt network margo-edge (NAT)<br/>bridge virbr-margo 192.168.150.0/24, host is .1"]
+  subgraph enet["libvirt network margo-edge (NAT, 192.168.150.0/24)"]
+    BR["bridge virbr-margo<br/>host is .1, margo-gateway is .2"]
     E1["edge-01 .11"]
     E2["edge-02 .12"]
     G1["gw-01 .21"]
     E3["edge-03 .13<br/>(only when needed)"]
   end
   GW --- pnet
-  GW ---|"dedicated address .2"| enet
+  GW --- BR
+  BR --- E1 & E2 & G1 & E3
 ```
 
 The key point is that only the Gateway (`margo-gateway`) spans both networks.

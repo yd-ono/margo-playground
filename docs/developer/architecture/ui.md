@@ -14,10 +14,11 @@ UI のソースは小さくまとまっています。中心になるのは次�
 - `src/app.js` はエントリポイントです。RHDS 要素の登録、ルート表、ナビゲーション、画面の描画と定期更新を受け持ちます。
 - `src/i18n.js` は言語の切り替え（`tr`、`lang`、`setLang`、`locale`）です。
 - `src/lib.js` は API クライアントと共通の UI 部品です。
+- `src/manual.js` は画面の右側に並べて出すマニュアルです。開閉、幅の調整、文書の表示を受け持ちます。
 - `src/pages/*.js` は画面ごとのモジュールで、`src/styles.css` が画面のスタイルです。
 - `build.mjs` は esbuild によるバンドルと静的ファイルのコピー、`nginx.conf` は配信とゲートウェイへのプロキシです。
 
-画面の部品は `lit` と `@rhds/elements`、`@rhds/icons`、`@rhds/tokens` で組みます。Markdown の表示には `marked` と `dompurify`、ターミナルには `@xterm/xterm` と `@xterm/addon-fit` を使います。フォントは Red Hat Display、Red Hat Mono、Noto Sans JP です。
+画面の部品は `lit` と `@rhds/elements`、`@rhds/icons`、`@rhds/tokens` で組みます。Markdown の表示には `marked` と `dompurify`、マニュアルの図には `mermaid`、ターミナルには `@xterm/xterm` と `@xterm/addon-fit` を使います。フォントは Red Hat Display、Red Hat Mono、Noto Sans JP です。
 
 これらの依存関係を描くと、次のようになります。
 
@@ -215,12 +216,33 @@ flowchart LR
 2. `index.html`、`styles.css`、`favicon.svg` を `dist/` にコピーします。
 3. RHDS のアイコンを `dist/icons/<set>/` にコピーします。`rh-icon` は実行時に `/icons/<set>/<name>.js` を動的に読み込みます（`app.js` の `RhIcon.resolve`）。
 4. RHDS のトークン CSS、`rh-table` の CSS、フォントを `dist/vendor/` にコピーします。
+5. マニュアル用に、`docs/user/` と `docs/developer/` の Markdown（日本語と英語）を `dist/manual/` に、`docs/images/` を `dist/manual/images/` にコピーします。各文書のパス・分類・日英の題名を `dist/manual/index.json` に書き出し、`mermaid` の `mermaid.min.js` を `dist/vendor/` にコピーします。文書の場所は環境変数 `DOCS_DIR`（既定は `../docs`）で指定し、`images/ui/Containerfile` は `docs/` を `/docs` にコピーして渡します。
+
+文書を直したときも、UI を作り直すとマニュアルに反映されます。
+
+### マニュアルの表示
+
+マニュアルは `index.html` の `#manual` に、`app.js` とは別に描画します。開いているあいだは `body` に `manual-open` を付け、CSS 変数 `--manual-w` の幅だけ `main.content` の右側を空けます。境目のつまみをドラッグすると、この変数を書き換えます。ページ側の幅は 560 ピクセルより狭くしません。
+
+ページの幅がウィンドウより狭くなるので、`main.content` をコンテナ（`container-name: page`）にしてあります。段組みは `@container page` で、ウィンドウではなくページの幅に合わせて切り替えます。
+
+文書は `marked` で HTML にし、`dompurify` で無害化してから表示します。見出しには GitHub と同じ規則でアンカーを付けるので、文書の中の `#見出し` へのリンクがそのまま使えます。文書間の相対リンクはマニュアルの中で開き、`mermaid` のコードブロックは初めて必要になったときに `mermaid.min.js` を読み込んで図にします。
+
+仕様ツアー（`pages/tour.js`）は、項目ごとに説明する文書と見出し（日本語と英語）を `MANUAL` に持ち、`openManual()` でその見出しを開きます。右上の「マニュアル」で開いたときは、`manual.js` の `PAGE_DOCS` が開いている画面に合う文書を選びます。
+
+### マニュアルのスクリーンショット
+
+マニュアルの操作説明には、番号付きのスクリーンショット（`docs/images/screens/ja/`、`docs/images/screens/en/`）を使います。これらは `tools/manual-screenshots/run.sh` で、動いている UI から撮ります。
+
+`run.sh` は Playwright のコンテナ（`mcr.microsoft.com/playwright`）で `shoot.mjs` を動かします。`shoot.mjs` は画面ごとに、開く URL、事前の操作、番号を付ける要素、切り出す範囲を持ちます。要素は日本語の表示名で指定し、英語版は `ui/src` の `tr('日本語', 'English')` から英語の表示名を引きます。そのため、1 つの定義で両方の言語を撮れます。撮った画像は `pngquant` で 256 色にして小さくします。
+
+撮影は、ダイアログを閉じ、フォームを保存せずに終えるので、デモの状態を変えません。例外は、API プレイグラウンドの最初の送信で仮想デバイスが作られることと、仕様準拠テストを 1 回実行することです。`ONLY=fleet,devices` のように指定すると、その画面だけを撮り直します。撮り直したら、UI をビルドし直すとマニュアルに反映されます。
 
 ### nginx の設定
 
 `nginx.conf` は、静的ファイルの配信とゲートウェイへのプロキシを 1 か所で受け持ちます。
 
-`/` は静的ファイルで、見つからなければ `index.html` を返します（`Cache-Control: no-cache`）。`/icons/` と `/vendor/` は 1 日キャッシュします。
+`/` は静的ファイルで、見つからなければ `index.html` を返します（`Cache-Control: no-cache`）。`/manual/` だけは、見つからなければ 404 を返します。`/icons/` と `/vendor/` は 1 日キャッシュします。
 
 `/wfm/` はゲートウェイへプロキシし、タイムアウトは 120 秒です。ただしターミナルの `~ ^/wfm/v1/clients/[^/]+/console$` だけは別扱いです。WebSocket として `Upgrade` を通し、タイムアウト 3600 秒、バッファなしでプロキシします。
 

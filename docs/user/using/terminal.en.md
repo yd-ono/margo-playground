@@ -15,10 +15,21 @@ The most straightforward way is to open "Terminal" (`#/terminal`) in the menu an
 When you are looking at a device's details, clicking "Open terminal" brings up the same page.
 Either way, you get commands for checking the device as a whole.
 
+![The Terminal page, with a device card numbered](../../images/screens/en/terminal.png)
+
+- ① The card of a device to log in to. It also shows how many apps are running. Click it to open that device's terminal.
+
 If you click "Check on the device" from a deployment's details, you also get commands for checking that deployment.
 This is handy when you want to see the app working right after installing it.
 
 Once connected, the screen shows "Connected (… s)". If the connection drops, click "Reconnect".
+
+![The terminal connected to edge-01, with the terminal, the device switch, Reconnect and the check commands numbered](../../images/screens/en/terminal-session.png)
+
+- ① The terminal. The device's login shell runs here, and you can type any command. `exit` ends the session.
+- ② Switch to another device.
+- ③ "Reconnect" connects again.
+- ④ Buttons for check commands. Clicking one types that command into the terminal.
 
 You cannot log in directly to equipment behind a gateway (such as `gw-01/sensor-a`), because that equipment sits on the far side of the gateway. Select the parent gateway (gw-01) instead.
 

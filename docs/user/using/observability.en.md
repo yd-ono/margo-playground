@@ -54,6 +54,13 @@ You allow export per device. Follow these steps.
 
    If no data appears after a while, see the observability section of [Troubleshooting](troubleshooting.en.md).
 
+The screen below is the top of the "Observability" page.
+
+![The Observability page, with the export settings and an Export switch numbered](../../images/screens/en/observability.png)
+
+- ① "Export settings". For each device, it shows the running collectors and the collector information the device reported.
+- ② The "Export" switch. Only the data of devices with the switch on is sent to the center and shown in the graphs below.
+
 To allow export through the API, send the body `{"export": true}` to `POST /wfm/v1/clients/{id}/observability`.
 
 ## Data you can see

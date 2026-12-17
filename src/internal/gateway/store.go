@@ -187,9 +187,11 @@ type DeploymentRecord struct {
 	StatusAt      time.Time                       `json:"statusAt"`
 	StatusHistory []StatusEvent                   `json:"statusHistory"`
 	Placement     *margo.PlacementResult          `json:"placement,omitempty"`
-	Conflicts     []PortConflict                  `json:"conflicts,omitempty"` // preview only
-	AutoPurge     bool                            `json:"autoPurge,omitempty"` // purge once the client reports removed (demo reset)
-	PolicyID      string                          `json:"policyId,omitempty"`  // owned by a fleet policy (fleet.go)
+	Conflicts     []PortConflict                  `json:"conflicts,omitempty"`     // preview only
+	AutoPurge     bool                            `json:"autoPurge,omitempty"`     // purge once the client reports removed (demo reset)
+	DeletedAt     time.Time                       `json:"deletedAt,omitempty"`     // when it left the desired state
+	RemovalSeenAt time.Time                       `json:"removalSeenAt,omitempty"` // first manifest fetch without it after DeletedAt
+	PolicyID      string                          `json:"policyId,omitempty"`      // owned by a fleet policy (fleet.go)
 	Southbound    SouthboundState                 `json:"southbound"`
 }
 

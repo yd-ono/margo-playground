@@ -10,6 +10,12 @@ This document is for the people who operate those certificates. Using the "Ident
 
 Margo communication is protected by SPIFFE certificates that follow the [Margo identity and authorization framework](https://docs.margo.org/specification/identity/identity-framework/) (Margo Identity and Authorization Framework) and the [management server identity profile](https://docs.margo.org/specification/identity/wfm-identity-profile/). There are many elements involved, so let's go through them in the order they appear on the "Overview" tab of the "Identity & trust" screen.
 
+![The Overview tab of Identity & trust, with the tabs, the management server identity and the accepted-client policy numbered](../../images/screens/en/identity.png)
+
+- ① The tabs switch between "Overview", "Trust anchor rotation" and "Credential acquisition".
+- ② The management server's own certificate: its SPIFFE ID, issuer, expiry, trust anchor (root CA) and more.
+- ③ The accepted-client policy: the clients allowed to communicate, with their acquisition mode, certificate expiry and status.
+
 First comes the trust domain. In this demo it is `margo.demo`, and every SPIFFE ID begins with this name ([Identity Model](https://docs.margo.org/specification/identity/identity-framework/#identity-model)). The management server also has its own certificate, whose ID is `spiffe://margo.demo/margo/wfm/flightctl-wfm`. This is the server certificate of the Workload Management API ([management server identity](https://docs.margo.org/specification/identity/wfm-identity-profile/#wfm-identity)).
 
 Next is the issuing side. There is a root CA, which is the anchor of trust, and an issuing CA, which does the actual signing. The issuing CA is an intermediate CA and is delivered in a chain together with the certificate ([X.509 identity certificate profile](https://docs.margo.org/specification/identity/svids/#x509-svid-profile)).
@@ -57,6 +63,12 @@ Also, it is the issuing side, the certificate issuing service, that decides the 
 
 Set the acquisition mode and lifetime on the "Credential acquisition" tab and click "Save". The API is `PUT /wfm/v1/identity/settings`.
 
+![The Credential acquisition tab, with the default mode, the request box and Sign numbered](../../images/screens/en/identity-enrollment.png)
+
+- ① Choose the acquisition mode for newly registered clients.
+- ② The box for pasting a certificate signing request ([Signing certificate signing requests manually](#signing-certificate-signing-requests-manually)).
+- ③ "Sign" signs the chosen client's request.
+
 "Default mode for new clients" is the mode for newly registered clients; the default is enrolled. "Certificate lifetime (hours)" is the lifetime of the identity certificate; the default is 24 hours. "Bundle spiffe_refresh_hint (seconds)" is the bundle's `spiffe_refresh_hint`. When you try a root CA rotation, setting it to 60 seconds shortens the wait.
 
 The client renews automatically once half of its lifetime has passed. To make it renew right away, click "Request renewal" on the "Identity" tab of the device details. Renewal also replaces the key. For lifetime guidance, see [identity certificate lifetime guidance](https://docs.margo.org/specification/identity/identity-lifecycle/#svid-lifetime-guidance) in the specification.
@@ -84,7 +96,7 @@ flowchart LR
 Here are the steps.
 
 1. Copy the contents of `/var/lib/margo/identity/svid.csr` on the device. You can display it with `sudo cat` in the terminal.
-2. Paste it into "Manual signing of certificate requests" on the "Credential acquisition" tab, choose the client ID, and click "Sign".
+2. Under "Manual signing of certificate requests" on the "Credential acquisition" tab, choose the client ID. Paste the request (② in the screen under [Settings](#settings)) and click "Sign" (③ in the same screen).
 3. The signed chain is delivered to `/var/lib/margo/import/svid-chain.pem` on the device through `svidChain` in the vendor extension `client-config`.
 4. The client ingests only a chain that certifies its own key.
 
@@ -102,10 +114,10 @@ That is why the specification's [Trust Anchor Rotation Playbook](https://docs.ma
 stateDiagram-v2
   idle: Not started (one root CA)
   published: New CA published (old and new)
+  published: ② Wait until it reaches every device
   switched: Issuance switched (issued by the new CA)
   [*] --> idle
   idle --> published: ① Start rotation
-  published --> published: ② Wait until it reaches every device
   published --> idle: Abort rotation
   published --> switched: ③ Switch issuance to the new CA
   switched --> idle: ④ Retire the old root CA
@@ -117,6 +129,15 @@ As the diagram shows, the heart of this method is a period in which both the old
 2. Wait. When "Bundle held" under "Client progress" shows "current" for every client, you can move on.
 3. Click "Switch issuance". From then on, identity certificates chain to the new root CA. The management server's identity certificate is recreated, and clients are asked to renew. When "Certificate on new anchor" and "Management server certificate on issuing anchor" all show "yes", you can move on.
 4. Click "Retire old anchor". This removes the old root CA from the bundle. Any remaining identity certificates that chain to the old root CA are rejected.
+
+The screen below is the "Trust anchor rotation" tab before a rotation starts.
+
+![The Trust anchor rotation tab, with the list of steps and Start rotation numbered](../../images/screens/en/identity-rotation.png)
+
+- ① The four steps. The current step has a blue border, and only its button can be clicked.
+- ② "Start rotation" begins step 1. As the steps advance, the next step's button appears.
+
+"Client progress" at the bottom of the screen shows what steps 2 and 3 are waiting for.
 
 You can follow the progress in step 2 because clients present their identity certificate when they fetch the bundle. This lets the certificate issuing service know which bundle version each client holds. Devices in flightctl mode have no Margo client, so they are not included in the progress.
 

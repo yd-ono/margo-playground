@@ -337,6 +337,7 @@ func (g *Gateway) handleManifest(w http.ResponseWriter, r *http.Request, client 
 	g.recomputeManifestLocked(client)
 	body, etag := []byte(cl.ManifestJSON), cl.ManifestETag
 	cl.LastManifestGet = time.Now()
+	g.settleUnacknowledgedRemovalsLocked(cl)
 	cl.LastETagServed = etag
 	_ = g.Store.SaveLocked()
 	g.Store.Unlock()
@@ -517,6 +518,49 @@ func (g *Gateway) handleStatus(w http.ResponseWriter, r *http.Request, client, i
 
 // applyStatusLocked records a Deployment Status report (from a WFM client over
 // the WM API, or from the flightctl adapter). It reports whether it was the first.
+// settleUnacknowledgedRemovalsLocked finishes deletions the client will never
+// report. Removal is signalled only by absence from the State Manifest, and a
+// client reports "removed" only for deployments it knows. A deployment created
+// and deleted while the client was away (for example while its software was
+// being reinstalled), or one whose client lost its local state, would wait in
+// "deleting" for ever. Once the client has kept fetching manifests without the
+// deployment for a grace period and has sent no status for it since it was
+// deleted, the deletion is treated as done.
+func (g *Gateway) settleUnacknowledgedRemovalsLocked(cl *ClientRecord) {
+	now := time.Now()
+	grace := 2 * time.Minute
+	if p := cl.Settings.PollingIntervalSeconds; p > 0 && time.Duration(4*p)*time.Second > grace {
+		grace = time.Duration(4*p) * time.Second
+	}
+	for id, rec := range g.Store.S.Deployments {
+		if rec.ClientID != cl.ClientID || rec.Phase != "deleting" {
+			continue
+		}
+		if rec.DeletedAt.IsZero() {
+			rec.DeletedAt = rec.UpdatedAt // records from before this field existed
+		}
+		if rec.StatusAt.After(rec.DeletedAt) {
+			continue // the client is working on it (removing): wait for its report
+		}
+		if rec.RemovalSeenAt.IsZero() {
+			rec.RemovalSeenAt = now
+			continue
+		}
+		if now.Sub(rec.RemovalSeenAt) < grace {
+			continue
+		}
+		rec.Phase = "deleted"
+		rec.UpdatedAt = now
+		rec.StatusHistory = append(rec.StatusHistory, StatusEvent{At: now, State: margo.StateRemoved, AdoptedManifestVersion: cl.ManifestVersion,
+			Components: "settled by the management server: the client never reported this deployment"})
+		g.Events.Add(Event{Channel: "gateway", Client: cl.ClientID, Summary: fmt.Sprintf(
+			"ApplicationDeployment %s: no report from the client %s after its removal; treated as removed", id, grace)})
+		if rec.AutoPurge {
+			delete(g.Store.S.Deployments, id)
+		}
+	}
+}
+
 func (g *Gateway) applyStatusLocked(rec *DeploymentRecord, sp *margo.DeploymentStatusManifest) bool {
 	s := *sp
 	id := rec.ID

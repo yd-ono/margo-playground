@@ -15,6 +15,14 @@ To run the checks from the UI:
 2. Click "Run conformance checks". The results appear in about 10 seconds.
 3. Open each item and look at the "Actual exchange".
 
+The screen below shows the results after a run, with the first item opened.
+
+![The conformance results, with Run conformance checks, the pass rate and an opened item numbered](../../images/screens/en/conformance.png)
+
+- ① "Run conformance checks" runs every check.
+- ② The number and share of checks passed.
+- ③ An opened item: the result and its reason, the section of the specification, and the actual exchange.
+
 If every item passes, the Gateway responds as the specification requires, within the scope of the checks.
 If any item fails, see [When a check fails](#when-a-check-fails).
 

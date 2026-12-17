@@ -110,7 +110,7 @@ curl 'http://127.0.0.1:8480/wfm/v1/events?since=1500&channel=margo-wm,mis&limit=
 
 `gateway` は、Gateway の内部の操作を記録します。外との通信ではなく、運用者の操作や Gateway 自身の処理の記録です。
 
-たとえば、デバイス登録、ブートストラップスクリプトの発行、登録要求の承認、クライアント設定の変更があります。クライアントへの操作（`client action: retire` など）や、State Manifest の公開（"state manifest vN published"）もここです。
+たとえば、デバイス登録、ブートストラップスクリプトの発行、登録要求の承認、クライアント設定の変更があります。クライアントへの操作（`client action: retire` など）や、State Manifest の公開（"state manifest vN published"）もここです。デバイスが報告しないまま一覧から外れたデプロイを削除済みにしたとき（"no report from the client … treated as removed"）も、ここに残ります。
 
 ほかに、flightctl デバイス仕様の更新、南側同期の失敗、識別設定の変更、API プレイグラウンドの仮想クライアント追加が残ります。SSH 端末セッション（standalone）、デモのリセット、ゼロタッチ登録の設定、フリートのポリシーと拠点の設定、デバイスシミュレーター（後述）も、このチャネルです。
 

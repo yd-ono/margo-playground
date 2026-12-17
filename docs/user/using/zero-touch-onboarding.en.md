@@ -37,7 +37,15 @@ The only custom part is authenticating the very first request with the factory c
 
 ## The "Zero-touch onboarding" screen in the UI
 
-You work from "Zero-touch onboarding" in the menu (`#/onboarding`). This section explains the screen from top to bottom.
+You work from "Zero-touch onboarding" in the menu (`#/onboarding`). Here is the whole screen first; then this section explains it from top to bottom.
+
+![The Zero-touch onboarding screen, with the container devices, auto-claim, Add a manufacturer CA, the simulator and the claims numbered](../../images/screens/en/onboarding.png)
+
+- ① The box for adding container devices. Enter the count, site and line, then click "Buy and power on".
+- ② Turn on "auto-claim" to accept that manufacturer's devices without a claim.
+- ③ "Add a manufacturer CA" trusts a new manufacturer.
+- ④ The lightweight simulator's "Claim and power on" adds many simulated devices at once.
+- ⑤ The list of claims. "Remove" deletes a claim.
 
 "Add container devices (devices you can log in to)" buys container devices and powers them on: enter the count, `site`, and `line`, then click "Buy and power on". With "Claim the serials in advance" on, they onboard without an operator. The list shows each device's address, serial number, and state (booting, waiting for a claim, waiting for approval, onboarded, stopped), and onboarded devices get a link to the terminal. The next section, [Trying it with container devices](#trying-it-with-container-devices), explains them in detail.
 
@@ -216,14 +224,16 @@ From the device's point of view, zero-touch onboarding goes through the followin
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Shipped: Factory certificate installed at the factory
+  [*] --> Shipped: Factory certificate installed
   Shipped --> Unclaimed: Powered on (no claim)
   Shipped --> Onboarded: Powered on (claimed)
-  Unclaimed --> Onboarded: Operator clicks "Claim"
-  Onboarded --> Unclaimed: Demo reset (discard the identity certificate and request again)
-  Onboarded --> Decommissioned: "Decommission" on the "Devices" screen
+  Unclaimed --> Onboarded: "Claim"
+  Onboarded --> Unclaimed: Demo reset
+  Onboarded --> Decommissioned: "Decommission"
   Decommissioned --> [*]
 ```
+
+On a demo reset, the device discards its identity certificate and requests again, so it returns to unclaimed. "Decommission" is on the "Devices" screen.
 
 Unclaimed devices are shown under "Unclaimed devices" on "Zero-touch onboarding", together with the serial number, manufacturer, and last attempt. Onboarded devices are shown on the "Devices" screen with a "zero-touch" tag, and the state of their claim becomes `onboarded`.
 

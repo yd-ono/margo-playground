@@ -27,7 +27,7 @@ flowchart LR
 
     subgraph host["Host (podman / margo-net 10.89.150.0/24)"]
         ui["margo-ui<br/>nginx :8800"]
-        gw["margo-gateway<br/>Margo Gateway (management server)"]
+        gw["margo-gateway<br/>Margo Gateway (management server)<br/>:443, certificate issuing service :9443"]
         reg["margo-registry<br/>OCI registry :5050"]
         otel["margo-otel-central<br/>OTLP :4318"]
         prom["margo-prometheus<br/>:9095"]
@@ -44,10 +44,9 @@ flowchart LR
     dev --> reg
     gw --> reg
     gw -.-> fctl
-    e1 & e2 & g1 -- "Workload Management API (mutual TLS, 192.168.150.2:443)<br/>standalone mode" --> gw
-    e1 & e2 & g1 -- "Certificate issuing service :9443" --> gw
-    e1 & e2 & g1 -- "Images / charts" --> reg
-    e1 & e2 & g1 -. "Only when opted in" .-> otel
+    edge -- "mutual TLS (standalone mode)" --> gw
+    edge -- "Images / charts" --> reg
+    edge -. "Only when opted in" .-> otel
     otel --> prom
     gw --> prom
 ```

@@ -361,3 +361,63 @@ label.row > input[type=checkbox] { margin-top: 4px; flex: none; }
 .mstep.ok .step-n { background: #3d7317; color: #fff; } .mstep.run .step-n { background: var(--blue); color: #fff; } .mstep.bad .step-n { background: #b1380b; color: #fff; }
 .mstep.todo { color: var(--text2); }
 pre.mode-log { margin-top: 16px; max-height: 360px; overflow: auto; background: #151515; color: #e0e0e0; padding: 12px; border-radius: 6px; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- manual pane (split view beside the page) ---------- */
+:root { --manual-w: 560px; }
+.reset-btn.on { background: #fff; color: #151515; border-color: #fff; }
+.reset-btn.on rh-icon { color: #151515; }
+body.manual-open main.content { margin-right: var(--manual-w); }
+body.manual-open .toast-host { right: calc(var(--manual-w) + 16px); }
+body.manual-resizing { cursor: col-resize; user-select: none; }
+body.manual-resizing iframe, body.manual-resizing .xterm { pointer-events: none; }
+.manual { position: fixed; top: var(--masthead-h); right: 0; bottom: 0; width: var(--manual-w); z-index: 30; background: #fff;
+  border-left: 1px solid var(--card-border); display: flex; flex-direction: column; box-shadow: -2px 0 8px rgba(21,21,21,.06); }
+.manual-split { position: absolute; left: -6px; top: 0; bottom: 0; width: 12px; cursor: col-resize; z-index: 2; touch-action: none; display: grid; place-items: center; }
+.manual-split span { width: 4px; height: 48px; border-radius: 2px; background: #c7c7c7; transition: background .15s; }
+.manual-split:hover span, .manual-split:focus-visible span, body.manual-resizing .manual-split span { background: var(--blue); height: 72px; }
+.manual-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--card-border); background: #f8f8f8; }
+.manual-bar .spacer { flex: 1; }
+.manual-bar rh-icon { --rh-icon-size: 18px; width: 18px; height: 18px; color: #4d4d4d; }
+.manual-btn { font: inherit; font-size: .8rem; background: #fff; color: var(--blue); border: 1px solid #c7c7c7; border-radius: 3px; padding: 2px 10px; min-height: 28px; cursor: pointer; white-space: nowrap; }
+.manual-btn:hover { border-color: var(--blue); }
+.manual-btn.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.manual-btn.icon { color: #4d4d4d; padding: 2px 8px; }
+.manual-body { flex: 1; overflow: auto; padding: 20px 24px 48px; overscroll-behavior: contain; }
+.manual-doc { font-size: .92rem; line-height: 1.75; }
+.manual-doc h1 { font-size: 1.5rem; margin-bottom: 16px; }
+.manual-doc h2 { font-size: 1.2rem; margin: 32px 0 8px; padding-top: 8px; border-top: 1px solid #eee; }
+.manual-doc h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+.manual-doc h4 { font-size: .98rem; margin: 18px 0 4px; }
+.manual-doc .manual-hit { background: #fff4cc; box-shadow: 0 0 0 6px #fff4cc; border-radius: 2px; transition: background 1s; }
+.manual-doc pre { background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 4px; padding: 10px 12px; overflow: auto; font-size: .8rem; line-height: 1.5; }
+.manual-doc code { background: #f2f2f2; border-radius: 3px; padding: 0 4px; font-size: .82rem; }
+.manual-doc pre code { background: none; padding: 0; }
+.manual-doc table { border-collapse: collapse; width: 100%; font-size: .82rem; margin: 8px 0 16px; display: block; overflow-x: auto; }
+.manual-doc th, .manual-doc td { border: 1px solid #e0e0e0; padding: 4px 8px; text-align: left; vertical-align: top; }
+.manual-doc th { background: #f5f5f5; }
+.manual-doc blockquote { margin: 8px 0; padding: 4px 14px; border-left: 4px solid #92c5f9; background: #f2f9ff; color: #383838; }
+.manual-doc .mermaid { margin: 12px 0 16px; text-align: center; overflow-x: auto; white-space: pre; font-family: var(--mono); font-size: .75rem; }
+.manual-doc img { display: block; max-width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--card-border); border-radius: 6px; cursor: zoom-in; box-shadow: var(--shadow); }
+.manual-doc .mermaid svg { max-width: 100%; height: auto; white-space: normal; }
+.manual-body.toc { padding-top: 8px; }
+.manual-toc-group { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6a6e73; padding: 16px 8px 4px; }
+.manual-toc-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 6px 10px; font: inherit; font-size: .9rem; color: #151515; cursor: pointer; }
+.manual-toc-item:hover { background: #f5f5f5; }
+.manual-toc-item.on { border-left-color: var(--red); background: #f2f2f2; font-weight: 600; }
+.tour-acts { display: grid; gap: 6px; justify-items: end; }
+.tour-manual { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 2px 4px; font: inherit; font-size: .8rem; color: #4d4d4d; cursor: pointer; }
+.tour-manual:hover { color: var(--blue); text-decoration: underline; }
+.tour-manual rh-icon { --rh-icon-size: 14px; width: 14px; height: 14px; }
+@media (max-width: 1000px) {
+  body.manual-open main.content { margin-right: 0; }
+  body.manual-open .toast-host { right: 16px; }
+  .manual { width: 100%; }
+  .manual-split { display: none; }
+}
+/* With the manual open the page gets narrower than the window, so the page
+   layouts follow the width of the content area, not of the window. */
+main.content { container-type: inline-size; container-name: page; }
+@container page (max-width: 956px) { .grid.side { grid-template-columns: 1fr; } }
+@container page (max-width: 756px) { .journey { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pg, .term-layout { grid-template-columns: 1fr; } }
+@container page (max-width: 900px) { .grid > * { min-width: 0; overflow-wrap: anywhere; } }
+@container page (max-width: 568px) { .grid.cols-2 { grid-template-columns: 1fr; } }

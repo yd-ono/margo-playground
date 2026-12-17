@@ -92,16 +92,25 @@ stateDiagram-v2
     state "Unclaimed" as unclaimed
     state "Claimed" as claimed
     state "Onboarded" as onboarded
-    [*] --> unclaimed: Presents factory certificate without a claim (records attempt, 403)
-    [*] --> claimed: Operator creates a claim (claimed, source=operator)
-    unclaimed --> claimed: Operator accepts
-    unclaimed --> claimed: autoClaim manufacturer (source=auto)
-    claimed --> onboarded: Onboards with factory certificate (onboarded, attempt deleted)
-    onboarded --> onboarded: Lost identity certificate, onboards again (reissued to the same client)
+    [*] --> unclaimed: Request without a claim (403)
+    [*] --> claimed: Operator creates a claim
+    unclaimed --> claimed: Accepted
+    claimed --> onboarded: Onboards with factory certificate
+    onboarded --> onboarded: Onboards again
     claimed --> [*]: Claim deleted
-    unclaimed --> [*]: Claim deleted (attempt deleted too)
-    onboarded --> [*]: Demo reset (client, claim, and attempts deleted)
+    unclaimed --> [*]: Claim deleted
+    onboarded --> [*]: Demo reset
 ```
+
+The arrows in detail:
+
+- Request without a claim: a request with a factory certificate but no claim gets 403 and is recorded as an attempt.
+- Operator creates a claim: the claim is `claimed`, with `source` set to `operator`.
+- Accepted: the operator accepts it, or it is accepted automatically for an `autoClaim` manufacturer (`source=auto`).
+- Onboards with factory certificate: the claim becomes `onboarded` and the attempt is deleted.
+- Onboards again: a device that lost its identity certificate gets one reissued to the same client.
+- Claim deleted: for an unclaimed device, the attempt is deleted too.
+- Demo reset: deletes the client, the claim, and the attempts.
 
 There are two entry points: the operator creates a claim first, or the device arrives first and becomes unclaimed. For an autoClaim manufacturer, a claim is created on the spot at the first attempt even without one beforehand. So the device goes straight to onboarding without passing through the unclaimed state.
 

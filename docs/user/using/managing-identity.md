@@ -10,6 +10,12 @@
 
 Margo の通信は、[Margo の認証・認可フレームワーク](https://docs.margo.org/specification/identity/identity-framework/)（Margo Identity and Authorization Framework）と[管理サーバーの身元確認プロファイル](https://docs.margo.org/specification/identity/wfm-identity-profile/)に沿った SPIFFE の証明書で守られています。登場する要素は多いので、「証明書と信頼」画面の「概要」タブに並ぶ順に見ていきます。
 
+![証明書と信頼の画面の概要タブ。タブ、管理サーバーの証明書、受け入れリストに番号を付けている](../../images/screens/ja/identity.png)
+
+- ① タブで、「概要」「ルート CA の切り替え」「証明書の受け取り方」を切り替えます。
+- ② 管理サーバー自身の証明書です。SPIFFE ID、発行者、有効期限、信頼の起点（ルート CA）などが並びます。
+- ③ 受け入れリストです。通信を許可するクライアントと、受け取り方、証明書の期限、状態が並びます。
+
 まず、トラストドメインです。このデモでは `margo.demo` で、すべての SPIFFE ID はこの名前で始まります（[Identity Model](https://docs.margo.org/specification/identity/identity-framework/#identity-model)）。管理サーバー自身も証明書を持ち、その ID は `spiffe://margo.demo/margo/wfm/flightctl-wfm` です。これがワークロード管理 API のサーバー証明書です（[管理サーバーの身元](https://docs.margo.org/specification/identity/wfm-identity-profile/#wfm-identity)）。
 
 次に、証明書を発行する側です。信頼の起点となるルート CA と、実際に署名する発行用 CA があります。中間 CA である発行用 CA は、証明書と一緒にチェーンで届けます（[X.509 身元証明書のプロファイル](https://docs.margo.org/specification/identity/svids/#x509-svid-profile)）。
@@ -57,6 +63,12 @@ sequenceDiagram
 
 受け取り方と寿命は、「証明書の受け取り方」タブで設定し、「保存」を押します。API は `PUT /wfm/v1/identity/settings` です。
 
+![証明書の受け取り方タブ。既定の受け取り方、申請を貼る欄、署名するに番号を付けている](../../images/screens/ja/identity-enrollment.png)
+
+- ① 新しく登録するクライアントの受け取り方を選びます。
+- ② 証明書の発行申請を貼り付ける欄です（[証明書の発行申請に手動で署名する](#証明書の発行申請に手動で署名する)）。
+- ③ 「署名する」で、選んだクライアントの申請に署名します。
+
 「新しいデバイスの受け取り方（既定）」は、新しく登録するクライアントの方式で、既定は enrolled です。「証明書の有効期間（時間）」は身元証明書の寿命で、既定は 24 時間です。「一覧を取り直す間隔の目安（spiffe_refresh_hint・秒）」は bundle の `spiffe_refresh_hint` です。ルート CA の切り替えを試すときは 60 秒にすると、待ち時間が短くなります。
 
 クライアントは、寿命の半分が過ぎると自動で更新します。すぐに更新させたいときは、デバイスの詳細の「証明書」タブで「更新を指示」を押してください。更新では鍵も新しくなります。寿命の目安は、仕様の [身元証明書の有効期間の目安](https://docs.margo.org/specification/identity/identity-lifecycle/#svid-lifetime-guidance) を参照してください。
@@ -84,7 +96,7 @@ flowchart LR
 手順は次のとおりです。
 
 1. デバイスの `/var/lib/margo/identity/svid.csr` の中身をコピーします。ターミナルで `sudo cat` を使うと表示できます。
-2. 「証明書の受け取り方」タブの「証明書の発行申請に手動で署名」に貼り付け、クライアント ID を選んで「署名する」を押します。
+2. 「証明書の受け取り方」タブの「証明書の発行申請に手動で署名」で、クライアント ID を選びます。申請を貼り付け（[設定](#設定) の画面の②）、「署名する」（同じ画面の③）を押します。
 3. 署名したチェーンが、ベンダー拡張 `client-config` の `svidChain` で、デバイスの `/var/lib/margo/import/svid-chain.pem` に届きます。
 4. クライアントは、自分の鍵を証明しているチェーンだけを取り込みます。
 
@@ -102,10 +114,10 @@ flightctl モードのデバイスへの署名は 409 になります。
 stateDiagram-v2
   idle: 未開始（ルート CA は 1 つ）
   published: 新 CA を公開済み（新旧の 2 つ）
+  published: ② 全デバイスに行き渡るのを待つ
   switched: 発行を切り替え済み（新しい CA で発行）
   [*] --> idle
   idle --> published: ① 切り替えを開始
-  published --> published: ② 全デバイスに行き渡るのを待つ
   published --> idle: 切り替えを中止
   published --> switched: ③ 新しい CA で発行を開始
   switched --> idle: ④ 古いルート CA を外す
@@ -117,6 +129,15 @@ stateDiagram-v2
 2. 待ちます。「各デバイスの進み具合」の「持っている一覧」が、全クライアントで「最新」になれば次に進めます。
 3. 「新しい CA で発行を開始」を押します。以後の身元証明書は新しいルート CA につながります。管理サーバーの身元証明書を作り直し、クライアントに更新を求めます。「新しい証明書」と「管理サーバーの証明書は発行中の CA のもの」がすべて「はい」になれば次に進めます。
 4. 「古いルート CA を外す」を押します。bundle から古いルート CA を消します。古いルート CA につながる身元証明書が残っていれば、拒否されます。
+
+次の画面は、切り替えを始める前の「ルート CA の切り替え」タブです。
+
+![ルート CA の切り替えタブ。手順の一覧と切り替えを開始のボタンに番号を付けている](../../images/screens/ja/identity-rotation.png)
+
+- ① 4 つの手順の一覧です。いまの手順が青い枠で示され、その手順のボタンだけが押せます。
+- ② 「切り替えを開始」を押すと、手順 1 が始まります。手順が進むと、次の手順のボタンが現れます。
+
+画面の下の「各デバイスの進み具合」で、手順 2 と 3 の待ち状態を確かめます。
 
 手順 2 で進み具合がわかるのは、クライアントが bundle を取りに来るときに身元証明書を提示するからです。そのため証明書発行サービスは、各クライアントが持っている bundle のバージョンを把握できます。flightctl モードのデバイスは Margo クライアントを持たないので、進み具合の対象に入りません。
 

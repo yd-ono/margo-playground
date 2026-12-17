@@ -35,9 +35,11 @@ Right after installation, three sample applications are already registered in th
 
 ## Publishing a package
 
-To publish a package from the UI, follow these steps.
+To publish a package from the UI, follow these steps. First open the "Application registry" screen. The numbers in the screen below are referred to in the steps of this section and the next.
 
-1. On the "Application registry" screen, open "Publish an Application Package".
+![The Application registry screen, with the register box, the publish box and the repository list numbered](../../images/screens/en/registry.png)
+
+1. Use the "Publish an Application Package" box (②).
 2. Enter the "Repository", then choose `margo.yaml` and the "Resources" (icon, description, release notes, license).
 3. Click "Push to registry". This runs the application developer's push procedure (push the blobs, then push the manifest).
 4. Once it is published, "Register" it with the management server as described in the next section.
@@ -48,7 +50,7 @@ To publish from the command line, see [Building application packages](../buildin
 
 Next, import the published package into the catalog.
 
-1. On the "Application registry" screen, click "Register" for an unregistered package. Alternatively, enter the repository name and click "Register" under "Register a repository".
+1. In the list on the "Application registry" screen (③ in the screen of the previous section), click "Register" for an unregistered package. A registered package shows "Open in catalog" instead. Alternatively, enter the repository name and click "Register" in the "Register a repository" box (①).
 2. The management server reads the registry following the procedure in the specification.
 3. The management server validates the contents. If they do not conform, the UI shows "The management server rejected the package" and the package is not registered.
 
@@ -90,7 +92,24 @@ If any of these fails, registration is rejected and the reason is shown.
 
 ## Checking an application's details
 
-When you open an application in "Application catalog", the contents of the package are shown across several tabs. Let's go through them from left to right.
+The "Application catalog" screen shows the registered applications as cards.
+
+![The Application catalog, with Add from registry, the filters and an application card numbered](../../images/screens/en/catalog.png)
+
+- ① "Add from registry" opens the "Application registry" screen.
+- ② Filter the cards by deployment technology or tag. You can also type a name in the search box.
+- ③ Click a card to open the application's details. The card's "Deploy" starts deploying the latest version.
+
+When you open an application, the contents of the package are shown across several tabs.
+
+![The Line Monitor details, with the version choice, the deploy button, the tabs and the details box numbered](../../images/screens/en/catalog-detail.png)
+
+- ① Choose the version to deploy.
+- ② "Deploy this version" starts deploying the chosen version ([Deploying applications](deploying-applications.en.md)).
+- ③ The tabs switch what is shown. Each tab is explained below.
+- ④ "Details" shows the application ID, the version, the providing organization, when it was imported, and the vendor extensions.
+
+Let's go through the tabs from left to right.
 
 The "Overview" tab shows the Markdown description, the providing organization, the author, the website, the tags, and the list of this application's deployments. These come from the catalog information in the application description ([Catalog Attributes](https://docs.margo.org/specification/applications/application-description/#catalog-attributes)).
 
@@ -98,7 +117,14 @@ The "Deployment profiles" tab lists the Compose and Helm profiles. For each prof
 
 The "Parameter" tab shows each parameter's default value, where it is passed (location and component), and its form field and input rules ([Defining configurable application parameters](https://docs.margo.org/specification/applications/application-description/#defining-configurable-application-parameters)). The form you fill in when deploying is built from what is written here.
 
-The "Application Description" tab lets you switch between the raw YAML of `margo.yaml` and an explanation of each field, so you can compare them. The "Release notes" and "License" tabs show the contents of those resource files.
+The "Application Description" tab lets you switch between the raw YAML of `margo.yaml` and an explanation of each field, so you can compare them.
+
+![The Application Description tab, with the view switch and the structure guide numbered](../../images/screens/en/catalog-description.png)
+
+- ① Switch between "Structure guide" and "margo.yaml".
+- ② The structure guide shows the meaning of each main field and a summary of its contents.
+
+The "Release notes" and "License" tabs show the contents of those resource files.
 
 The "OCI package" tab shows the form in which the package is stored in the registry. You can check the table of contents (image manifest) and the type of each file (media type) ([Application Package Manifest](https://docs.margo.org/specification/applications/application-registry/#application-package-manifest)).
 

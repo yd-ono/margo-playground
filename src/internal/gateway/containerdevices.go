@@ -28,7 +28,9 @@ const maxContainerDevices = 10
 
 var labelValue = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]{0,61}[A-Za-z0-9])?$`)
 
-func (g *Gateway) containerDevicesDir() string { return filepath.Join(g.Cfg.DataDir, "container-devices") }
+func (g *Gateway) containerDevicesDir() string {
+	return filepath.Join(g.Cfg.DataDir, "container-devices")
+}
 
 type containerDevice struct {
 	Name      string `json:"name"`

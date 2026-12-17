@@ -110,7 +110,7 @@ Successes (`PKCS#10 CSR signed for ...`) and rejections ("enrollment rejected: .
 
 `gateway` records operations inside the Gateway. These are not communication with outside parties, but records of operator actions and the Gateway's own processing.
 
-Examples include device registration, issuing bootstrap scripts, approving enrollment requests, and changing client settings. Actions on clients (such as `client action: retire`) and publishing State Manifests ("state manifest vN published") are here as well.
+Examples include device registration, issuing bootstrap scripts, approving enrollment requests, and changing client settings. Actions on clients (such as `client action: retire`) and publishing State Manifests ("state manifest vN published") are here as well. So is settling a deployment that left the list without a report from the device ("no report from the client … treated as removed").
 
 Also recorded are updates to flightctl device specs, southbound sync failures, changes to identity settings, and adding the API playground's virtual client. SSH terminal sessions (standalone), demo resets, zero-touch onboarding settings, fleet policies and site settings, and the device simulator (described later) are on this channel too.
 

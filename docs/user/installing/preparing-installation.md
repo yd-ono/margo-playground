@@ -45,23 +45,25 @@ edge-03 は `deploy/70-ztp-device.sh` を実行したときだけ作られます
 ```mermaid
 flowchart TB
   subgraph host["ホスト（RHEL 9）"]
-    subgraph pnet["podman ネットワーク margo-net<br/>10.89.150.0/24"]
+    GW["margo-gateway<br/>ワークロード管理 API"]
+    subgraph pnet["podman ネットワーク margo-net（10.89.150.0/24）"]
       UI["margo-ui"]
       REG["margo-registry"]
       OBS["margo-otel-central<br/>margo-prometheus"]
       SIM["margo-device-sim<br/>（standalone）"]
       FC["margo-flightctl-*<br/>（flightctl）"]
     end
-    GW["margo-gateway<br/>ワークロード管理 API 192.168.150.2:443"]
   end
-  subgraph enet["libvirt ネットワーク margo-edge（NAT）<br/>ブリッジ virbr-margo 192.168.150.0/24、ホストは .1"]
+  subgraph enet["libvirt ネットワーク margo-edge（NAT、192.168.150.0/24）"]
+    BR["ブリッジ virbr-margo<br/>ホストは .1、margo-gateway は .2"]
     E1["edge-01 .11"]
     E2["edge-02 .12"]
     G1["gw-01 .21"]
     E3["edge-03 .13<br/>（必要なときだけ）"]
   end
   GW --- pnet
-  GW ---|"専用アドレス .2"| enet
+  GW --- BR
+  BR --- E1 & E2 & G1 & E3
 ```
 
 ポイントは、Gateway（`margo-gateway`）だけが両方のネットワークにまたがっていることです。

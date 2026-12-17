@@ -57,6 +57,9 @@ func (g *Gateway) ResetDemo(req DemoResetRequest) DemoResetResult {
 		case d.Phase == "active" || d.Phase == "deleting":
 			// removal is signalled by absence from the manifest; the record is
 			// purged automatically when the client reports "removed"
+			if d.Phase == "active" {
+				d.DeletedAt, d.RemovalSeenAt = now, time.Time{}
+			}
 			d.Phase, d.AutoPurge, d.UpdatedAt = "deleting", true, now
 			res.DeploymentsRemoved++
 		default:

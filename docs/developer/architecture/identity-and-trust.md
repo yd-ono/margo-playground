@@ -186,12 +186,20 @@ URI SAN のない証明書は身元証明書ではなく、メーカーの出荷
 ```mermaid
 stateDiagram-v2
     [*] --> idle
-    idle --> published: publish（後継 CA を作り、バンドルに新旧両方を載せる）
-    published --> published: 伝播を待つ（各クライアントが新しいバンドルを取得）
-    published --> idle: abort（後継 CA を取り下げる）
-    published --> switched: switch（発行を後継 CA に切り替え、全クライアントに更新を求める）
-    switched --> idle: retire（旧 CA を退役させ、後継を現行にする）
+    idle --> published: publish
+    published: published
+    published: 伝播を待つ（各クライアントが新しいバンドルを取得）
+    published --> idle: abort
+    published --> switched: switch
+    switched --> idle: retire
 ```
+
+それぞれの操作で行うことは次のとおりです。
+
+- publish: 後継 CA を作り、バンドルに新旧両方を載せます。
+- abort: 後継 CA を取り下げます。
+- switch: 発行を後継 CA に切り替え、全クライアントに更新を求めます。
+- retire: 旧 CA を退役させ、後継を現行にします。
 
 引き返せるのは `published` の間だけで、`switched` に進んだあとは前へ進むしかありません。操作は `POST /wfm/v1/identity/rotation/{step}`（`step` は `publish`、`switch`、`retire`、`abort`）で、現在の状況は `GET /wfm/v1/identity/rotation` で取得します。
 

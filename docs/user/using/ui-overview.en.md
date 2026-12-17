@@ -3,7 +3,7 @@
 # UI overview
 
 This document is a guide for anyone opening the Margo Playground UI for the first time.
-It introduces how the pages are arranged, following the flow of real work. It also explains the shared operations you can use from any page: switching languages, the specification tour, the interface monitor and resetting the demo.
+It introduces how the pages are arranged, following the flow of real work. It also explains the shared operations you can use from any page: switching languages, the specification tour, the manual, the interface monitor and resetting the demo.
 
 When you finish reading, you will know which page to use for what you want to do, and you can start working without getting lost.
 To open the UI, go to `http://<host address>:8800` in your browser.
@@ -15,9 +15,29 @@ If this is your first time, start with "Getting started — 4 steps" on this pag
 
 Home also shows a summary of devices and deployments and a clickable "Architecture" diagram. Click a box in the diagram to go to the page that handles that component.
 
+The screen below is Home as it first opens. The parts shared by every page are numbered.
+
+![The Home page, with the menu, the four steps, and the buttons at the top right numbered](../../images/screens/en/home.png)
+
+- ① The menu on the left takes you to each page. How it is grouped is explained in "Map of the pages".
+- ② "Getting started — 4 steps". Finished steps get a check mark; click a step to open its page.
+- ③ "Manual" shows the explanation of the current page on the right ([Showing the manual beside the page](#showing-the-manual-beside-the-page)).
+- ④ "Reset demo" returns the demo to its starting point ([Resetting the demo](#resetting-the-demo)).
+- ⑤ "日本語" and "EN" switch the display language.
+
 If you want to learn the specification systematically, you can also start from the "Margo spec tour".
 The tour lists 40 items in total: the user stories (11 items) and every area of the specification (29 items).
-Click "Try" on an item to go to the relevant page. Your progress is saved in the browser, so you can stop partway and pick up where you left off ([Experiencing the user stories](user-stories.en.md)).
+Click "Try" on an item to go to the relevant page; the manual that explains it opens on the right side of the same screen.
+To read only the manual, click "Manual" on the item. Your progress is saved in the browser, so you can stop partway and pick up where you left off ([Experiencing the user stories](user-stories.en.md)).
+
+The screen below is the top of the spec tour.
+
+![The spec tour, with the progress, a check box, "Try" and "Manual" numbered](../../images/screens/en/tour.png)
+
+- ① The number of items you have experienced. "Reset" clears every check mark.
+- ② Tick an item when you have tried it.
+- ③ "Try" opens the page where you try the item, with its manual on the right.
+- ④ "Manual" opens only the manual, without leaving the tour.
 
 On every page, the blue-bordered "Margo specification" box explains which part of the specification the page's operations correspond to.
 If you are unsure what to do, read this box first.
@@ -158,6 +178,30 @@ The following table maps specification terms to the wording of the Japanese UI. 
 | deployment profile | インストール方法 (installation method) | [DeploymentProfile Attributes](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
 | Extended device downtime | 確認の間隔と停止時間 (polling interval and downtime) | [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) |
 
+## Showing the manual beside the page
+
+When you are unsure what to do, you can read the manual without leaving the page.
+Click "Manual" at the top right to split the screen: the manual appears on the right. It opens at the explanation of the current page, so you can operate on the left while reading.
+
+To change the widths, drag the handle on the boundary sideways. You can also select the handle and press the arrow keys; double-click it to restore the default width.
+On a narrow window (about 1000 pixels or less), the manual covers the whole screen instead.
+
+The screen below shows the manual opened on the Fleet page. The handle on the boundary and the buttons at the top of the manual are numbered.
+
+![The manual open on the right of the Fleet page, with the handle and the buttons numbered](../../images/screens/en/manual-split.png)
+
+- ① The handle on the boundary. Drag it sideways to change the widths.
+- ② "Contents" lists every document for users and developers. The one you click opens in place.
+- ③ "This screen" moves to the explanation of the page currently open on the left.
+- ④ "✕" closes the manual. Clicking "Manual" at the top right again also closes it.
+
+After you follow a link inside a document, "Back" appears at the top. Click it to return to the previous document.
+Click a screenshot in the manual to open it at full size in a new tab.
+
+The manual is shown in the same language as the UI and switches with it.
+Whether it is open, which document is open, and its width are saved in the browser, so a reload reopens it as it was.
+The content is the documents in this repository's `docs/` folder.
+
 ## Interface monitor
 
 The most useful tool for deepening your understanding of Margo is the "Interface monitor".
@@ -165,6 +209,15 @@ It shows what the devices and the management server actually exchange behind you
 
 The interface monitor shows all traffic and events passing through the management server in chronological order. Click a row to see the request and response bodies and headers.
 If things scroll by too fast, click "Pause" to freeze the display and "Resume" to continue.
+
+The screen below shows the interface monitor with one row opened.
+
+![The interface monitor, with the channel choice, the client choice, Pause and an opened row numbered](../../images/screens/en/monitor.png)
+
+- ① The check boxes choose which channels are shown. The channels are explained later in this section.
+- ② Choose a client to show only that device's traffic.
+- ③ "Pause" freezes the display. While paused, it turns into "Resume".
+- ④ Click a row to open it and see the headers and the request and response bodies.
 
 Traffic is divided into five channels according to its source. The following diagram shows where each channel's traffic goes from and to.
 
@@ -174,7 +227,7 @@ flowchart LR
   dev -- "mis<br/>(connection info, CA list, certificates)" --> gw
   gw -- "registry<br/>(OCI)" --> reg["Application registry"]
   gw -- "flightctl<br/>(flightctl mode only)" --> fc["flightctl server"]
-  gw -. "gateway<br/>(internal events)" .-> gw
+  gw -. "gateway" .-> ev["Events inside the Gateway"]
 ```
 
 `margo-wm` is the traffic between the devices' management clients and the management server (Workload Management API, mutual TLS).
@@ -204,8 +257,13 @@ A reset removes the results of what you did during the demo:
 - The API playground's virtual device is deleted.
 
 The confirmation screen offers two choices.
-"Clear the spec tour progress" is on by default and clears your progress in the tour.
-The catalog is emptied only if you select "Empty the catalog too (start from registering packages)". Use it when you want to start from registering apps from the registry.
+
+![The demo reset confirmation, with the two choices, "Reset" and "Cancel" numbered](../../images/screens/en/reset.png)
+
+- ① "Clear the spec tour progress" is on by default and clears your progress in the tour.
+- ② The catalog is emptied only if you select "Empty the catalog too (start from registering packages)". Use it when you want to start from registering apps from the registry.
+- ③ "Reset" starts the reset. The progress for each device is shown in the same dialog.
+- ④ "Cancel" closes the dialog without doing anything.
 
 On the other hand, the registrations and labels of devices other than zero-touch onboarded ones stay. The certificates (root CA) and the trusted manufacturer settings also stay.
 This lets you restart the demo right away, without registering devices again or redistributing certificates.

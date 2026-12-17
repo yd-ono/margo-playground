@@ -348,6 +348,7 @@ func (g *Gateway) DeleteDeployment(id string) error {
 	if rec.Phase == "active" {
 		rec.Phase = "deleting"
 		rec.UpdatedAt = time.Now()
+		rec.DeletedAt, rec.RemovalSeenAt = rec.UpdatedAt, time.Time{}
 		g.recomputeManifestLocked(rec.ClientID)
 	} else {
 		delete(g.Store.S.Deployments, id) // purge a finished record

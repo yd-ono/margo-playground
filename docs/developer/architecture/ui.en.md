@@ -14,10 +14,11 @@ The UI source is compact. These are the central files:
 - `src/app.js` is the entry point. It registers RHDS elements and owns the route table, navigation, screen rendering, and periodic refresh.
 - `src/i18n.js` handles language switching (`tr`, `lang`, `setLang`, `locale`).
 - `src/lib.js` contains the API client and shared UI components.
+- `src/manual.js` is the manual shown on the right side of the screen. It handles opening and closing, resizing, and rendering the documents.
 - `src/pages/*.js` are the per-screen modules, and `src/styles.css` holds the screen styles.
 - `build.mjs` bundles with esbuild and copies static files; `nginx.conf` handles serving and proxying to the gateway.
 
-Screen components are built with `lit`, `@rhds/elements`, `@rhds/icons`, and `@rhds/tokens`. Markdown rendering uses `marked` and `dompurify`, and the terminal uses `@xterm/xterm` and `@xterm/addon-fit`. The fonts are Red Hat Display, Red Hat Mono, and Noto Sans JP.
+Screen components are built with `lit`, `@rhds/elements`, `@rhds/icons`, and `@rhds/tokens`. Markdown rendering uses `marked` and `dompurify`, the manual's diagrams use `mermaid`, and the terminal uses `@xterm/xterm` and `@xterm/addon-fit`. The fonts are Red Hat Display, Red Hat Mono, and Noto Sans JP.
 
 Drawn as a diagram, the dependencies look like this:
 
@@ -215,12 +216,33 @@ flowchart LR
 2. Copies `index.html`, `styles.css`, and `favicon.svg` to `dist/`.
 3. Copies the RHDS icons to `dist/icons/<set>/`. `rh-icon` dynamically loads `/icons/<set>/<name>.js` at runtime (`RhIcon.resolve` in `app.js`).
 4. Copies the RHDS token CSS, the `rh-table` CSS, and the fonts to `dist/vendor/`.
+5. For the manual, copies the Markdown in `docs/user/` and `docs/developer/` (Japanese and English) to `dist/manual/`, and `docs/images/` to `dist/manual/images/`. It writes each document's path, group, and Japanese and English titles to `dist/manual/index.json`, and copies `mermaid.min.js` from `mermaid` to `dist/vendor/`. The documents' location comes from the environment variable `DOCS_DIR` (default `../docs`); `images/ui/Containerfile` copies `docs/` to `/docs` and passes it.
+
+When you change a document, rebuild the UI to update the manual.
+
+### Showing the manual
+
+The manual is rendered into `#manual` in `index.html`, separately from `app.js`. While it is open, `body` has the class `manual-open`, and `main.content` leaves room on the right equal to the CSS variable `--manual-w`. Dragging the handle on the boundary rewrites this variable. The page side never gets narrower than 560 pixels.
+
+Because the page becomes narrower than the window, `main.content` is a container (`container-name: page`). Layouts switch with `@container page`, following the page width instead of the window width.
+
+Documents are turned into HTML with `marked` and sanitized with `dompurify` before they are shown. Headings get anchors by the same rules as GitHub, so links to `#heading` inside the documents work as they are. Relative links between documents open inside the manual, and `mermaid` code blocks become diagrams once `mermaid.min.js` is loaded the first time it is needed.
+
+The spec tour (`pages/tour.js`) keeps, in `MANUAL`, the document and heading (Japanese and English) that explain each item, and opens that heading with `openManual()`. When the manual is opened with "Manual" at the top right, `PAGE_DOCS` in `manual.js` picks the document that matches the current page.
+
+### Manual screenshots
+
+The manual explains operations with numbered screenshots (`docs/images/screens/ja/`, `docs/images/screens/en/`). They are taken from the running UI with `tools/manual-screenshots/run.sh`.
+
+`run.sh` runs `shoot.mjs` in a Playwright container (`mcr.microsoft.com/playwright`). For each screen, `shoot.mjs` holds the URL to open, the operations to do first, the elements to number, and the area to cut out. Elements are named by their Japanese label; for the English pictures, the English label is looked up from `tr('日本語', 'English')` in `ui/src`. One definition therefore serves both languages. The pictures are reduced to 256 colors with `pngquant` to keep them small.
+
+Taking the pictures leaves the demo as it was: dialogs are closed and forms are not saved. The exceptions are the API playground's first request, which creates its virtual device, and one run of the conformance checks. With `ONLY=fleet,devices`, only those screens are taken again. Rebuild the UI afterwards to put them in the manual.
 
 ### nginx configuration
 
 `nginx.conf` handles both static file serving and proxying to the gateway in one place.
 
-`/` serves static files and falls back to `index.html` if a file is not found (`Cache-Control: no-cache`). `/icons/` and `/vendor/` are cached for one day.
+`/` serves static files and falls back to `index.html` if a file is not found (`Cache-Control: no-cache`). Only `/manual/` returns 404 for a missing file. `/icons/` and `/vendor/` are cached for one day.
 
 `/wfm/` is proxied to the gateway with a 120-second timeout. The terminal path `~ ^/wfm/v1/clients/[^/]+/console$` is the one exception: it is proxied as a WebSocket, passing `Upgrade`, with a 3600-second timeout and no buffering.
 

@@ -54,6 +54,11 @@ This mode does not use the accepted-client policy and does not issue Margo certi
 
 The device list shows each device's state, role, number of deployments, and last contact.
 
+![The device list, with Register device and a device card numbered](../../images/screens/en/devices.png)
+
+- ① "Register device" adds a device to the accepted-client list and issues its bootstrap script (standalone mode).
+- ② A device card. It shows whether the device is online, its OS, its deployment technologies, the number of deployments, the last contact and how it acquires certificates. Click it to open the details.
+
 In standalone mode, a device whose last contact was within the past 3 minutes is shown as "online". In flightctl mode, the device state reported by flightctl is shown as well, and flightctl's `lastSeen` is used for the last contact.
 
 If a device has `site` or `line` labels, they are shown on its card. Devices added through zero-touch onboarding carry a "zero-touch" tag.
@@ -74,7 +79,18 @@ Note that the labels you send replace all of the user labels. Any key you do not
 
 ## Viewing device details
 
-When you open a device, everything about it is shown across several tabs. This section explains them, starting with the ones you will look at most.
+When you open a device, everything about it is shown across several tabs.
+
+![The details of edge-01, with the four buttons at the top, the label editor and the tabs numbered](../../images/screens/en/device-detail.png)
+
+- ① "Open terminal" logs in to this device ([Terminal](terminal.en.md)).
+- ② "Retire" removes this device from the accepted-client list ([Stopping and resuming communication](#stopping-and-resuming-communication)).
+- ③ "Renew certificate" asks the device to renew its identity certificate.
+- ④ "Decommission" deletes the device's registration ([Decommissioning a device](#decommissioning-a-device)).
+- ⑤ "Edit" changes the labels ([Adding labels](#adding-labels)).
+- ⑥ The tabs switch what is shown.
+
+This section explains the tabs, starting with the ones you will look at most.
 
 The "Profiles" tab shows the Profile the device reported: the nameplate, CPU, memory, storage, interfaces, services, supported deployment methods (`margo.org/deployment/compose` and `helm`), and so on. The meaning of each field is defined in [Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics) in the specification. In flightctl mode, it shows the Profile built by the adapter ([see the section below](#profiles-in-flightctl-mode)).
 
@@ -111,6 +127,14 @@ Here are the steps.
 2. Change the values and click "Save".
 3. At its next check, the client receives the settings through the vendor extension `client-config`. It uses ETag and 304, so no body is returned when nothing has changed.
 
+![The Polling & downtime tab, with the polling interval, Add window and the downtime button numbered](../../images/screens/en/device-polling.png)
+
+- ① Enter the polling interval (seconds).
+- ② "Add window" adds a time window in which checks are allowed. The bar above shows the checking hours of the day in color.
+- ③ "Add downtime (next 5 min)" adds a downtime you can try at once.
+
+Changed values take effect only after you click "Save" at the bottom of the tab. "Discard" restores them.
+
 To try it right away, click "Add downtime (next 5 min)". You can see in the "Interface monitor" that communication from that device stops. The API is `PUT /wfm/v1/clients/{id}/settings`.
 
 These settings are available only in standalone mode. In flightctl mode, there is no such tab and the API returns 409, because the flightctl agent follows its own update policy.
@@ -131,6 +155,10 @@ flowchart LR
 The management server sees only gw-01, but each child device has its own Profile. The gateway reports its own Profile first and then the Profiles of its children ([How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles)).
 
 Add children with "Add child device" on the "Child devices" tab. For each child, you can set the ID, manufacturer, model, serial number, "Peripherals (JSON array)", "Additional interfaces", and whether it is reachable.
+
+![The Child devices tab of gw-01, with the child device cards numbered](../../images/screens/en/device-children.png)
+
+- ① The child device cards. Each shows the child's capabilities and peripherals, with a "reachable" switch and "Remove". "Add child device" on the right adds a child.
 
 If you turn "reachable" off, the child becomes "unreachable (102)". Deployments to that child fail with the reserved code 102 (cannot communicate with the child device). If you delete a child, the gateway deletes that child's Profile (`DELETE /api/v1/profile/gw-01/<child>`).
 

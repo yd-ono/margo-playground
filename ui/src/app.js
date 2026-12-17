@@ -27,6 +27,7 @@ import * as playground from './pages/playground.js';
 import * as terminal from './pages/terminal.js';
 import * as fleet from './pages/fleet.js';
 import { openReset } from './pages/reset.js';
+import { toggleManual, manualOpen, manualLanguageChanged, draw as drawManual } from './manual.js';
 
 // RHDS icons are served as standalone modules
 RhIcon.resolve = (set, icon) => import(/* @vite-ignore */ `/icons/${set}/${icon}.js`).then(m => m.default.cloneNode(true));
@@ -98,8 +99,9 @@ function shell(content) {
       <span class="spacer"></span>
       ${overviewData?.settings?.maintenanceMode ? html`<a href="#/settings" class="pill warn">${tr('メンテナンス中（503 を返しています）', 'Maintenance (503)')}</a>` : nothing}
       <span class="pill"><span class="dot ${healthy ? '' : 'bad'}"></span>${healthy ? tr('Margo ゲートウェイに接続しています', 'Margo Gateway connected') : tr('Margo ゲートウェイに接続できません', 'Margo Gateway unreachable')}</span>
+      <button class="reset-btn ${manualOpen() ? 'on' : ''}" aria-pressed=${manualOpen()} title=${tr('画面の操作マニュアルを横に表示する', 'Show the manual beside the screen')} @click=${toggleManual}><rh-icon set="ui" icon="book-closed"></rh-icon><span>${tr('マニュアル', 'Manual')}</span></button>
       <button class="reset-btn" title=${tr('デモを最初からやり直す', 'Reset the demo')} @click=${() => openReset(() => { location.hash = '#/'; draw(); })}><rh-icon set="ui" icon="undo"></rh-icon><span>${tr('デモをリセット', 'Reset demo')}</span></button>
-      <div class="lang-switch">${seg([['ja', '日本語'], ['en', 'EN']], lang, l => { setLang(l); draw(); }, 'Language')}</div>
+      <div class="lang-switch">${seg([['ja', '日本語'], ['en', 'EN']], lang, l => { setLang(l); draw(); manualLanguageChanged(); }, 'Language')}</div>
     </header>
     <nav class="sidenav ${navOpen ? 'open' : ''}" aria-label=${tr('メインナビゲーション', 'Main')} @click=${e => { if (e.target.closest('a')) { navOpen = false; } }}>
       ${nav().map(n => n.group ? html`<div class="group">${n.group}</div>` : html`
@@ -120,6 +122,7 @@ function draw() {
   else if (current.error && current.data == null) body = html`<rh-alert state="danger"><h3 slot="header">${tr('このページを読み込めませんでした', 'Could not load this page')}</h3><p>${current.error}</p></rh-alert>`;
   else body = p.view(current.data, current.params, refresh);
   render(shell(body), document.getElementById('app'));
+  drawManual();
 }
 state.rerender = draw;
 
@@ -164,6 +167,7 @@ async function loadOverview() {
 }
 
 window.addEventListener('hashchange', route);
+window.addEventListener('margo-manual', () => draw());
 // the deployment mode decides which parts of the UI apply
 api('/info').then(i => { env.mode = i.mode || 'flightctl'; }).catch(() => {}).finally(route);
 loadOverview();
