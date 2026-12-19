@@ -122,6 +122,12 @@ func (f *Flightctl) LastSeen(name string) (string, error) {
 	return l.LastSeen, err
 }
 
+func (f *Flightctl) GetEnrollmentRequest(name string) (map[string]interface{}, error) {
+	var er map[string]interface{}
+	err := f.Do(http.MethodGet, "/enrollmentrequests/"+name, nil, &er)
+	return er, err
+}
+
 func (f *Flightctl) Approve(er string, labels map[string]string) error {
 	return f.Do(http.MethodPut, "/enrollmentrequests/"+er+"/approval",
 		map[string]interface{}{"approved": true, "labels": labels}, nil)

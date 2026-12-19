@@ -582,6 +582,19 @@ func (g *Gateway) apiApprove(w http.ResponseWriter, r *http.Request) error {
 	if err := readJSON(r, &req); err != nil {
 		return err
 	}
+	// the request's own labels (margo.org/k8s, margo.org/serial; site and line as
+	// initial labels) apply as in the automatic approval
+	if g.Fctl != nil {
+		if er, err := g.Fctl.GetEnrollmentRequest(r.PathValue("name")); err == nil {
+			spec, _ := er["spec"].(map[string]interface{})
+			erLabels, _ := spec["labels"].(map[string]interface{})
+			fixed, initial := enrollmentRequestLabels(erLabels)
+			for k, v := range req.Labels {
+				fixed[k] = v
+			}
+			req.Labels, req.Initial = fixed, initial
+		}
+	}
 	cl, err := g.ApproveEnrollment(r.PathValue("name"), req)
 	if err != nil {
 		return err
@@ -702,15 +715,11 @@ func (g *Gateway) enrollmentLoop() {
 				}
 			}
 			labels, _ := spec["labels"].(map[string]interface{})
-			extra := map[string]string{}
-			if k, ok := labels["margo.org/k8s"].(string); ok {
-				extra["margo.org/k8s"] = k
-			}
+			extra, initial := enrollmentRequestLabels(labels)
 			erName, _ := md["name"].(string)
 			if serial, _ := labels["margo.org/serial"].(string); serial != "" && claimed[serial] != nil {
 				c := claimed[serial]
 				extra["margo.org/onboarding"] = "zero-touch"
-				extra["margo.org/serial"] = serial
 				// the claim's labels are the initial labels: the operator's win on a device onboarded before
 				if _, err := g.ApproveEnrollment(erName, approveReq{ClientID: c.ClientID, Role: c.Role, Labels: extra, Initial: c.Labels}); err == nil {
 					g.Store.Lock()
@@ -729,15 +738,6 @@ func (g *Gateway) enrollmentLoop() {
 			name, _ := labels["margo.org/provisioned-name"].(string)
 			if name == "" {
 				continue
-			}
-			if v, ok := labels["margo.org/serial"].(string); ok && v != "" {
-				extra["margo.org/serial"] = v
-			}
-			initial := map[string]string{} // written at provisioning: the operator's labels win
-			for _, k := range []string{"site", "line"} {
-				if v, ok := labels[k].(string); ok && v != "" {
-					initial[k] = v
-				}
 			}
 			role, _ := labels["margo.org/role"].(string)
 			_, _ = g.ApproveEnrollment(erName, approveReq{ClientID: name, Role: role, Labels: extra, Initial: initial})

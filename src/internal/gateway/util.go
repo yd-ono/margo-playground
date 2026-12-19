@@ -167,3 +167,24 @@ func registrationLabels(old, fixed, initial map[string]string) map[string]string
 	}
 	return labels
 }
+
+// enrollmentRequestLabels splits the labels of a flightctl enrollment request:
+// fixed are the margo.org/ labels that describe this enrollment (margo.org/k8s,
+// margo.org/serial); initial are the site and line written at provisioning,
+// which are only the starting point of a device approved for the first time
+// (see registrationLabels). Automatic and manual approvals use the same split.
+func enrollmentRequestLabels(labels map[string]interface{}) (fixed, initial map[string]string) {
+	fixed, initial = map[string]string{}, map[string]string{}
+	if k, ok := labels["margo.org/k8s"].(string); ok {
+		fixed["margo.org/k8s"] = k
+	}
+	if v, ok := labels["margo.org/serial"].(string); ok && v != "" {
+		fixed["margo.org/serial"] = v
+	}
+	for _, k := range []string{"site", "line"} {
+		if v, ok := labels[k].(string); ok && v != "" {
+			initial[k] = v
+		}
+	}
+	return fixed, initial
+}

@@ -165,6 +165,8 @@ Approves an enrollment request from a flightctl agent and adds the device to the
 
 `clientId` is required and may contain only letters, digits, `.`, `-`, and `_`. An invalid name returns `422`. `labels` are labels to put on the flightctl device. A device labeled `margo.org/k8s: "true"` appears in the Profile as able to use Helm.
 
+The labels on the request itself are used as in automatic approval. `margo.org/k8s` and `margo.org/serial` are set again as labels that describe this enrollment. `site` and `line` are initial values: a device approved for the first time gets them as they are, and a device that already has labels of the operator (one approved again after a mode switch, for example) keeps the operator's labels.
+
 Even if you specify `role`, it is always `device` in flightctl mode, because acting as a see-thru gateway requires the Margo management client. For the same reason, approval does not create Margo credentials (SPIFFE ID, identity certificate, enrollment token). The flightctl device identity is used instead.
 
 If the approved flightctl device differs from the previous one, the old deployment target (Profile) is deleted and recreated. The response is `200` with the client record.

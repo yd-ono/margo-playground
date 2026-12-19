@@ -95,3 +95,23 @@ func TestRegistrationLabels(t *testing.T) {
 		t.Errorf("When a claim carries a margo.org/ label it should always apply: %v", got)
 	}
 }
+
+func TestEnrollmentRequestLabels(t *testing.T) {
+	er := map[string]interface{}{"alias": "ztp-03", "site": "Osaka", "line": "line-9", "margo.org/serial": "NS-1",
+		"margo.org/provisioned-name": "ztp-03", "margo.org/role": "device", "margo.org/k8s": "false"}
+	fixed, initial := enrollmentRequestLabels(er)
+	if fixed["margo.org/serial"] != "NS-1" || fixed["margo.org/k8s"] != "false" || len(fixed) != 2 {
+		t.Errorf("The margo.org/ labels of the enrollment request should describe the enrollment: %v", fixed)
+	}
+	if initial["site"] != "Osaka" || initial["line"] != "line-9" || len(initial) != 2 {
+		t.Errorf("site and line of the enrollment request should be the initial labels: %v", initial)
+	}
+	// a device approved by hand for the first time gets them; one approved again keeps the operator's
+	if got := registrationLabels(nil, fixed, initial); got["site"] != "Osaka" || got["line"] != "line-9" {
+		t.Errorf("When a device is approved for the first time it should get the request's site and line: %v", got)
+	}
+	fixed, initial = enrollmentRequestLabels(er)
+	if got := registrationLabels(map[string]string{"site": "Osaka", "margo.org/role": "device"}, fixed, initial); got["line"] != "" {
+		t.Errorf("When a device is approved again a label the operator removed should not come back: %v", got)
+	}
+}

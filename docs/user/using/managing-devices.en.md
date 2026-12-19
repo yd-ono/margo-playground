@@ -54,7 +54,7 @@ When a request arrives, it is shown at the top of the "Devices" page like this.
 
 - ① An enrollment request that has arrived. It shows the flightctl device name, the time since it arrived, the labels on the request, and the OS and CPU.
 - ② The client ID. It becomes the name of this device within Margo.
-- ③ "Approve" adds the device to the managed devices, and after a short while its Profile is built.
+- ③ "Approve" adds the device to the managed devices, and after a short while its Profile is built. The `site` and `line` on the request become the initial labels of a device approved for the first time. A device approved again keeps the labels the operator gave it.
 - ④ "Reject" turns the request down.
 
 This mode does not use the accepted-client policy and does not issue Margo certificates. The device's identity is carried by the certificate that flightctl issues at enrollment. That is also why the ID shown in the device details is the flightctl device name rather than a SPIFFE ID. For the installation steps, see [Installing in flightctl mode](../installing/installing-flightctl-mode.en.md).
