@@ -60,7 +60,7 @@ Zero-touch onboarding, a custom extension, is protected by the same principles (
 
 The demo also checks that deployment instructions reaching the device have not been tampered with along the way. The client checks that the State Manifest's ETag matches the digest of the body and that `manifestVersion` has increased. It also checks the digests of the YAML and the bundle, and does not adopt them if they do not match (see [Client Validation Rules](https://docs.margo.org/specification/margo-management-interface/desired-state/#client-validation-rules)).
 
-Compose Archives are validated too. There must be exactly one top-level directory, and absolute paths, `..`, and links pointing outside are rejected. Bits such as setuid are stripped, and the total size is limited to 64 MiB (see [Security Constraints](https://docs.margo.org/specification/applications/application-registry/#security-constraints)).
+Compose Archives are validated too. There must be exactly one top-level directory, and absolute paths, `..`, and links pointing outside are rejected. Bits such as setuid are stripped, and the total size is limited to 64 MiB (see [Security Constraints](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#security-constraints)).
 
 ### Protecting operations
 

@@ -66,7 +66,7 @@ curl -s http://127.0.0.1:8480/wfm/v1/info
 
 ```json
 {
-  "specification": "Margo pre-draft (Workload Management API 1.0.0-rc.3, Trust Bundle API 1.0.0-rc.3)",
+  "specification": "Margo pre-draft (Preview Release 4: Workload Management API 1.0.0-rc.4, Trust Bundle API 1.0.0-rc.4)",
   "trustDomain": "margo.demo",
   "wfmId": "flightctl-wfm",
   "wfmSpiffeId": "spiffe://margo.demo/margo/wfm/flightctl-wfm",
@@ -109,7 +109,7 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/catalog \
   -d '{"repository": "margo/apps/hello-world"}'
 ```
 
-`POST /evaluate` には `{"repository": "...", "version": "..."}` を送ります。応答は、デプロイ先ごとの `{clientId, deviceId, parent, isGateway, results}` の配列です。`results` には、プロファイル ID ごとの配置評価の結果が入ります。ID のないプロファイルは `#0` などの番号で表します。
+`POST /evaluate` には `{"repository": "...", "version": "..."}` を送ります。応答は、デプロイ先ごとの `{clientId, workloadTargetId, parent, isGateway, results}` の配列です。`results` には、プロファイル ID ごとの配置評価の結果が入ります。ID のないプロファイルは `#0` などの番号で表します。
 
 パッケージの作り方は [Application Package を作る](../building/building-application-packages.md) を参照してください。
 
@@ -465,7 +465,7 @@ flowchart TD
 
 応答は `{"changed": [...], "skipped": [...]}` です。flightctl モードのデバイスは変えずに `skipped` に入れます。変えたデバイスには、すぐに設定を届けます。
 
-これらの設定項目は、仕様の [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) にあたります。
+これらの設定項目は、仕様の [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) にあたります。
 
 ### POST /wfm/v1/simulator/devices
 
@@ -513,8 +513,8 @@ Gateway は次の順に処理し、`{"serials": [...]}` を返します。シミ
 | `repository` | アプリケーションパッケージのリポジトリ（例 `margo/apps/hello-world`） |
 | `version` | バージョン |
 | `profileId` | デプロイプロファイルの ID（ID がなければ `#0` などの番号） |
-| `deviceId` | デプロイ先。`edge-01`、子デバイス `gw-01/sensor-a`、自律配置 `gw-01/*` |
-| `clientId` | 同じ `deviceId` が複数のクライアントにあるときの指定（省略可） |
+| `workloadTargetId` | デプロイ先。`edge-01`、子デバイス `gw-01/sensor-a`、自律配置 `gw-01/*` |
+| `clientId` | 同じ `workloadTargetId` が複数のクライアントにあるときの指定（省略可） |
 | `name` / `namespace` | `metadata.name` / `metadata.namespace`（省略時は `<アプリID>-<ID先頭8文字>` と `margo`） |
 | `values` | パラメーターの値 |
 | `force` | 配置制約を満たさない場合や、ポート競合がある場合も作成する |
@@ -526,15 +526,15 @@ Gateway は次の順に処理し、`{"serials": [...]}` を返します。シミ
 curl -s -X POST http://127.0.0.1:8480/wfm/v1/deployments \
   -H 'Content-Type: application/json' \
   -d '{"repository": "margo/apps/hello-world", "version": "1.0.0",
-       "profileId": "hello-world-compose", "deviceId": "edge-01",
+       "profileId": "hello-world-compose", "workloadTargetId": "edge-01",
        "values": {"greeting": "Hello", "addressee": "Osaka"}}'
 ```
 
 失敗の理由は、ステータスで見分けられます。`404` は、パッケージやバージョンがないか、デプロイ先がプロファイルを報告していないときです。
 
-`409` は、デプロイ先のクライアントが有効でないときや、`deviceId` が複数のクライアントにまたがるときです。ホストのポートが使用中のときも `409` で、これは `force` で回避できます。
+`409` は、デプロイ先のクライアントが有効でないときや、`workloadTargetId` が複数のクライアントにまたがるときです。ホストのポートが使用中のときも `409` で、これは `force` で回避できます。
 
-`422` は、プロファイルがない、`deviceId` が不正、パラメーターの検証エラーのときです。自律配置の先が see-thru gateway でない場合も含みます。配置制約を満たさない場合も `422` で、これも `force` で回避できます。
+`422` は、プロファイルがない、`workloadTargetId` が不正、パラメーターの検証エラーのときです。自律配置の先が see-thru gateway でない場合も含みます。配置制約を満たさない場合も `422` で、これも `force` で回避できます。
 
 ### POST /wfm/v1/deployments/yaml
 

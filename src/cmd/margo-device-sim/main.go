@@ -3,8 +3,11 @@
 // is a real Margo WFM client on the wire: it onboards zero-touch with its own
 // factory IDevID (POST /enroll/v1/svid), authenticates with its X.509-SVID
 // (mTLS), reports its Profile, polls its State Manifest (ETag/304, digest
-// verification) and reports Deployment Status. It does not run containers:
-// installation is simulated (installing → installed after a few seconds).
+// verification) and reports Deployment Status. It keeps its Trust Bundle fresh
+// (spiffe_refresh_hint) and renews its SVID when the operator asks, so a
+// rotation of the trust anchor carries the simulated fleet along. It does not
+// run containers: installation is simulated (installing → installed after a
+// few seconds).
 //
 // Control API (used by the WFM gateway, http :8099):
 //
@@ -50,6 +53,9 @@ var (
 	poll     = durEnv("POLL_SECONDS", 20)
 )
 
+// the Playground's vendor extension endpoint (the gateway's ExtensionKey)
+const clientConfigPath = "x-margo-demo-extensions/client-config"
+
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -90,6 +96,10 @@ type device struct {
 	deps   map[string]*depState
 	anch   []*x509.Certificate
 	hc     *http.Client
+
+	bundleNext time.Time // next Trust Bundle refresh
+	configNext time.Time // next look at the operator's renewal request
+	renewAfter time.Time // the operator asked for an SVID issued after this time
 }
 
 type sim struct {
@@ -241,6 +251,10 @@ func (s *sim) run(ctx context.Context, d *device) {
 			}
 			continue
 		}
+		s.refreshTrust(d)
+		if d.hc == nil { // the request failed (for example the WFM changed its certificate): rebuild
+			continue
+		}
 		if time.Since(lastProfile) > 10*time.Minute {
 			if err := s.putProfile(d); err == nil {
 				lastProfile = time.Now()
@@ -264,7 +278,15 @@ func (s *sim) run(ctx context.Context, d *device) {
 func (s *sim) ensureSVID(d *device) error {
 	svid := filepath.Join(d.dir, "svid.crt")
 	if b, err := os.ReadFile(svid); err == nil {
-		if cs, err := spiffe.ParseCertsPEM(b); err == nil && time.Until(cs[0].NotAfter) > cs[0].NotAfter.Sub(cs[0].NotBefore)/2 {
+		d.mu.Lock()
+		ra := d.renewAfter
+		d.mu.Unlock()
+		// same rule as the WFM client: renew at half-life, or when the operator asked for it
+		// (rotation step 3); the certificate's notBefore is backdated by five minutes
+		asked := func(c *x509.Certificate) bool {
+			return !ra.IsZero() && c.NotBefore.Add(5*time.Minute+time.Second).Before(ra)
+		}
+		if cs, err := spiffe.ParseCertsPEM(b); err == nil && time.Until(cs[0].NotAfter) > cs[0].NotAfter.Sub(cs[0].NotBefore)/2 && !asked(cs[0]) {
 			if d.ClientID == "" {
 				_, _, id, _ := spiffe.ParseClientID(cs[0].URIs[0].String())
 				d.mu.Lock()
@@ -322,23 +344,41 @@ func (s *sim) ensureSVID(d *device) error {
 	return nil
 }
 
+// fetchBundle retrieves the Trust Bundle from the MIS (the initial-trust anchor
+// authenticates the MIS). The device presents its SVID, which lets the MIS see
+// which bundle sequence the device holds (rotation step 2, propagation).
+func (s *sim) fetchBundle(cert tls.Certificate) ([]*x509.Certificate, time.Duration, error) {
+	hc := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
+		TLSClientConfig: &tls.Config{RootCAs: s.roots, MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}}}
+	resp, err := hc.Get(misURL + "/.well-known/spiffe/bundle.json")
+	if err != nil {
+		return nil, 0, err
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, 0, fmt.Errorf("trust bundle: HTTP %d", resp.StatusCode)
+	}
+	b, anchors, err := spiffe.AnchorsFromBundle(raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	hint := 5 * time.Minute
+	if b.RefreshHint > 0 && time.Duration(b.RefreshHint)*time.Second < hint {
+		hint = time.Duration(b.RefreshHint) * time.Second
+	}
+	return anchors, hint, nil
+}
+
 func (s *sim) ensureClient(d *device) error {
 	if d.hc != nil {
 		return nil
 	}
-	// Trust Bundle from the MIS (initial-trust anchor authenticates the MIS)
-	hc := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: s.roots, MinVersion: tls.VersionTLS12}}}
-	resp, err := hc.Get(misURL + "/.well-known/spiffe/bundle.json")
-	if err != nil {
-		return err
-	}
-	raw, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	_, anchors, err := spiffe.AnchorsFromBundle(raw)
-	if err != nil {
-		return err
-	}
 	cert, err := tls.LoadX509KeyPair(filepath.Join(d.dir, "svid.crt"), filepath.Join(d.dir, "svid.key"))
+	if err != nil {
+		return err
+	}
+	anchors, hint, err := s.fetchBundle(cert)
 	if err != nil {
 		return err
 	}
@@ -350,7 +390,10 @@ func (s *sim) ensureClient(d *device) error {
 	expected := spiffe.WFMID(td, wfmID)
 	tc := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, InsecureSkipVerify: true,
 		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
-			id, _, err := spiffe.VerifySVID(raw, anchors, td)
+			d.mu.Lock()
+			anch := d.anch // the bundle as last refreshed
+			d.mu.Unlock()
+			id, _, err := spiffe.VerifySVID(raw, anch, td)
 			if err != nil {
 				return err
 			}
@@ -361,9 +404,52 @@ func (s *sim) ensureClient(d *device) error {
 		}}
 	d.mu.Lock()
 	d.anch = anchors
+	d.bundleNext = time.Now().Add(hint*9/10 + time.Duration(rand.Int63n(int64(hint/10)+1)))
 	d.hc = &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{TLSClientConfig: tc, MaxIdleConns: 2, IdleConnTimeout: time.Minute}}
 	d.mu.Unlock()
 	return nil
+}
+
+// refreshTrust keeps the device's view of the trust domain current: it
+// refreshes the Trust Bundle when the refresh hint has passed, and reads the
+// operator's renewal request (renewAfter) from the client-config extension.
+// Nothing else of that extension is used (no polling windows, no downtime).
+func (s *sim) refreshTrust(d *device) {
+	now := time.Now()
+	d.mu.Lock()
+	dueBundle, dueConfig := now.After(d.bundleNext), now.After(d.configNext)
+	d.mu.Unlock()
+	if dueBundle {
+		next := 30 * time.Second // retry soon after a failure
+		if cert, err := tls.LoadX509KeyPair(filepath.Join(d.dir, "svid.crt"), filepath.Join(d.dir, "svid.key")); err == nil {
+			if anchors, hint, err := s.fetchBundle(cert); err == nil {
+				next = hint*9/10 + time.Duration(rand.Int63n(int64(hint/10)+1))
+				d.mu.Lock()
+				d.anch = anchors
+				d.mu.Unlock()
+			}
+		}
+		d.mu.Lock()
+		d.bundleNext = now.Add(next)
+		d.mu.Unlock()
+	}
+	if dueConfig {
+		d.mu.Lock()
+		d.configNext = now.Add(time.Minute + time.Duration(rand.Intn(15000))*time.Millisecond)
+		d.mu.Unlock()
+		resp, body, err := s.call(d, "GET", "/api/v1/"+clientConfigPath, nil, nil)
+		if err != nil || resp.StatusCode != 200 {
+			return
+		}
+		var cfg struct {
+			RenewAfter time.Time `json:"renewAfter"`
+		}
+		if json.Unmarshal(body, &cfg) == nil {
+			d.mu.Lock()
+			d.renewAfter = cfg.RenewAfter
+			d.mu.Unlock()
+		}
+	}
 }
 
 func (s *sim) call(d *device, method, path string, body []byte, hdr map[string]string) (*http.Response, []byte, error) {
@@ -371,7 +457,11 @@ func (s *sim) call(d *device, method, path string, body []byte, hdr map[string]s
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	resp, err := d.hc.Do(req)
+	hc := d.hc
+	if hc == nil { // an earlier request of this round failed: the client is rebuilt next round
+		return nil, nil, errors.New("no connection to the WFM")
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
 		d.hc = nil // e.g. renewed SVID / rotated anchors: rebuild
 		return nil, nil, err
@@ -387,12 +477,13 @@ func (s *sim) call(d *device, method, path string, body []byte, hdr map[string]s
 func (s *sim) putProfile(d *device) error {
 	h := d.Serial
 	chars := []margo.Characteristic{
-		{Key: "margo.org/nameplate", Properties: map[string]interface{}{"vendor": strings.TrimSuffix(mfrName, " (simulated)"), "modelNumber": d.Model, "serialNumber": d.Serial}},
+		{Key: margo.CharNameplate, Properties: map[string]interface{}{"vendor": strings.TrimSuffix(mfrName, " (simulated)"), "modelNumber": d.Model, "serialNumber": d.Serial}},
 		{Key: "margo.org/resource/cpu", Properties: map[string]interface{}{"cpus": []interface{}{map[string]interface{}{"cores": 4, "architecture": "amd64"}}}},
 		{Key: "margo.org/resource/memory", Properties: map[string]interface{}{"available": 6}},
 		{Key: "margo.org/resource/storage", Properties: map[string]interface{}{"available": 48}},
+		{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": []interface{}{}}},
 		{Key: "margo.org/interfaces", Properties: map[string]interface{}{"interfaces": []interface{}{map[string]interface{}{"type": "ethernet"}}}},
-		{Key: "margo.org/services", Properties: map[string]interface{}{"otelCollector": true}},
+		{Key: margo.CharServices, Properties: map[string]interface{}{"otelCollector": true}},
 		{Key: margo.DeploymentKeyCompose, Properties: map[string]interface{}{}},
 	}
 	doc := map[string]interface{}{"characteristics": chars,
@@ -498,7 +589,7 @@ func (s *sim) report(d *device, id string) {
 	if st == nil {
 		return
 	}
-	rep := margo.DeploymentStatusManifest{DeploymentID: id, DeviceID: d.ClientID, AdoptedManifestVersion: st.Adopted,
+	rep := margo.DeploymentStatusManifest{DeploymentID: id, WorkloadTargetID: d.ClientID, AdoptedManifestVersion: st.Adopted,
 		Status: margo.OverallStatus{State: st.State}}
 	for _, c := range st.Comps {
 		rep.Components = append(rep.Components, margo.ComponentStatus{Name: c, State: st.State})

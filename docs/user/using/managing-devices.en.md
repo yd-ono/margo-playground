@@ -46,7 +46,16 @@ If the device has a factory certificate (Initial Device Identifier, a certificat
 
 Flightctl mode is a setup that makes existing software (flightctl) conform to the Margo specification. The devices run only the flightctl agent; there is no Margo management client.
 
-So the way in for a device is also flightctl's enrollment request. Under "Request", "Approve" the displayed request, specifying a client ID. The role is always device. If you want to skip the manual step, you can also enable auto-approval under "Enrollment" in "Management server settings".
+So the way in for a device is also flightctl's enrollment request. Under "Pending enrollment requests", "Approve" the displayed request, specifying a client ID. The role is always device. If you want to skip the manual step, you can also enable auto-approval under "Enrollment" in "Management server settings".
+
+When a request arrives, it is shown at the top of the "Devices" page like this.
+
+![The list of pending enrollment requests, with numbers on a request, the client ID, Approve, and Reject](../../images/screens/en/flightctl-enrollment.png)
+
+- ① An enrollment request that has arrived. It shows the flightctl device name, the time since it arrived, the labels on the request, and the OS and CPU.
+- ② The client ID. It becomes the name of this device within Margo.
+- ③ "Approve" adds the device to the managed devices, and after a short while its Profile is built.
+- ④ "Reject" turns the request down.
 
 This mode does not use the accepted-client policy and does not issue Margo certificates. The device's identity is carried by the certificate that flightctl issues at enrollment. That is also why the ID shown in the device details is the flightctl device name rather than a SPIFFE ID. For the installation steps, see [Installing in flightctl mode](../installing/installing-flightctl-mode.en.md).
 
@@ -92,7 +101,7 @@ When you open a device, everything about it is shown across several tabs.
 
 This section explains the tabs, starting with the ones you will look at most.
 
-The "Profiles" tab shows the Profile the device reported: the nameplate, CPU, memory, storage, interfaces, services, supported deployment methods (`margo.org/deployment/compose` and `helm`), and so on. The meaning of each field is defined in [Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics) in the specification. In flightctl mode, it shows the Profile built by the adapter ([see the section below](#profiles-in-flightctl-mode)).
+The "Profiles" tab shows the Profile the device reported: the supported deployment methods (`margo.org/deployment/compose` and `helm`), CPU, memory, storage, peripherals, interfaces, and so on. These fields are defined not by the core specification but by each deployment technology specification ([Compose Profile Characteristics](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md), [Helm Profile Characteristics](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md)). The nameplate (`x-margo-demo/nameplate`) and services (`x-margo-demo/services`) are fields this Playground adds on its own. The specification calls the place where an application runs a Workload Target. Each "device" and each "child device" on this screen is one Workload Target. In flightctl mode, it shows the Profile built by the adapter ([see the section below](#profiles-in-flightctl-mode)).
 
 The "Deployments" tab lists the deployments to this device. Opening one takes you to the deployment details.
 
@@ -113,7 +122,7 @@ Click "Open terminal" in the top right to log in to the device ([Terminal](termi
 
 ## Setting the polling interval and downtime
 
-Factory equipment has periods when it must not be disturbed during production, as well as planned shutdowns. [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) in the specification lets you set how often and when a device contacts the management server to fit these circumstances.
+Factory equipment has periods when it must not be disturbed during production, as well as planned shutdowns. [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) in the specification lets you set how often and when a device contacts the management server to fit these circumstances.
 
 You can set the following three things.
 
@@ -152,7 +161,7 @@ flowchart LR
   gw --> b["gw-01/sensor-b"]
 ```
 
-The management server sees only gw-01, but each child device has its own Profile. The gateway reports its own Profile first and then the Profiles of its children ([How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles)).
+The management server sees only gw-01, but each child device has its own Profile. The gateway reports its own Profile first and then the Profiles of its children. A child's ID joins parent and child with `/`, as in `gw-01/sensor-a`, and is sent in the URL with `/` replaced by `%2F` ([How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles)).
 
 Add children with "Add child device" on the "Child devices" tab. For each child, you can set the ID, manufacturer, model, serial number, "Peripherals (JSON array)", "Additional interfaces", and whether it is reachable.
 
@@ -160,7 +169,7 @@ Add children with "Add child device" on the "Child devices" tab. For each child,
 
 - ① The child device cards. Each shows the child's capabilities and peripherals, with a "reachable" switch and "Remove". "Add child device" on the right adds a child.
 
-If you turn "reachable" off, the child becomes "unreachable (102)". Deployments to that child fail with the reserved code 102 (cannot communicate with the child device). If you delete a child, the gateway deletes that child's Profile (`DELETE /api/v1/profile/gw-01/<child>`).
+If you turn "reachable" off, the child becomes "unreachable (102)". Deployments to that child fail with the reserved code 102 (cannot communicate with the child device). If you delete a child, the gateway deletes that child's Profile (`DELETE /api/v1/profile/gw-01%2F<child>`; in the URL, each `/` separator of the ID becomes `%2F`).
 
 This feature is available only in standalone mode, because a see-thru gateway needs the Margo management client.
 
@@ -196,7 +205,7 @@ sequenceDiagram
   autonumber
   participant C as Management client (device)
   participant W as Management server
-  C->>W: PUT /api/v1/profile/{deviceId} (report capabilities)
+  C->>W: PUT /api/v1/profile/{workloadTargetId} (report capabilities)
   W-->>C: 201 (first time) / 200 (replaced)
   loop Every polling interval (no communication at all during downtime)
     C->>W: GET /api/v1/x-margo-demo-extensions/client-config (ETag)
@@ -215,18 +224,18 @@ The `client-config` the device fetches along the way is a vendor extension of th
 
 ### Profiles in flightctl mode
 
-Devices in flightctl mode have no management client, so there is no one to report the Profile. Instead, the Gateway's flightctl adapter reads flightctl's device information (`status.systemInfo`) every 10 seconds and builds the Profile. The format is the same as what is reported with `PUT /api/v1/profile/{deviceId}`, and placement is decided from this content.
+Devices in flightctl mode have no management client, so there is no one to report the Profile. Instead, the Gateway's flightctl adapter reads flightctl's device information (`status.systemInfo`) every 10 seconds and builds the Profile. The format is the same as what is reported with `PUT /api/v1/profile/{workloadTargetId}`, and placement is decided from this content.
 
 The following table shows which flightctl information each Profile field is built from. Refer to it when placement constraints do not match as expected.
 
 | Profile field | Source flightctl information |
 |---|---|
-| nameplate | `biosVendor`, `productName`, `productSerial` (or `productUuid` if absent) |
+| Nameplate (`x-margo-demo/nameplate`, a field of this Playground) | `biosVendor`, `productName`, `productSerial` (or `productUuid` if absent) |
 | CPU | `architecture`, the larger of `cpuCores` and `cpuProcessors` |
 | Memory | Device owner's custom information `margoMemoryAvailableGiB` (or `memoryTotalKb` if absent) |
 | Storage | Device owner's custom information `margoStorageAvailableGiB` |
 | Interfaces | `netInterfaceDefault` |
-| Services (`otelCollector`) | Whether the flightctl application `margo-otel-collector` is Running |
+| Services (`otelCollector` in `x-margo-demo/services`, a field of this Playground) | Whether the flightctl application `margo-otel-collector` is Running |
 | Deployment methods | Compose is always supported. Devices labeled `margo.org/k8s=true` also support Helm |
 
 The host name, kernel, OS, addresses, and agent version go into the Profile extension `x-margo-demo-extensions.host`. The agent name is `flightctl-agent (via Margo Gateway adapter)`. For the agent settings that make it report the custom information, see [Installing in flightctl mode](../installing/installing-flightctl-mode.en.md#flightctl-agent-configuration-device-owner).

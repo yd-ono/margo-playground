@@ -134,8 +134,9 @@ let profView = 'visual';
 
 const CHAR_JA = {
   'margo.org/deployment/compose': 'Compose 対応', 'margo.org/deployment/helm': 'Helm 対応', 'margo.org/resource/cpu': 'CPU', 'margo.org/resource/memory': 'メモリ',
-  'margo.org/resource/storage': 'ストレージ', 'margo.org/peripherals': '周辺機器', 'margo.org/interfaces': '通信インタフェース', 'margo.org/services': 'サービス',
-  'margo.org/nameplate': '銘板（ベンダー・型番・シリアル）',
+  'margo.org/resource/storage': 'ストレージ', 'margo.org/peripherals': '周辺機器', 'margo.org/interfaces': '通信インタフェース',
+  // Playground が独自に決めた特性（Margo 仕様には無い）
+  'x-margo-demo/services': 'サービス（Playground 独自）', 'x-margo-demo/nameplate': '銘板（Playground 独自）',
 };
 
 export const detailPage = {
@@ -175,16 +176,16 @@ export const detailPage = {
       <rh-tabs>
         <rh-tab slot="tab">${tr('プロファイル（能力）', 'Profiles')}</rh-tab>
         <rh-tab-panel>
-          ${specNote(html`<p>${c.flightctlDevice ? tr('flightctl エージェントが報告するデバイス情報（CPU コア数・メモリ・アーキテクチャ・ネットワーク、デバイス所有者が追加した空き容量など）から、Margo ゲートウェイが Margo のプロファイルを組み立てます。形式は PUT /api/v1/profile/{deviceId} で報告されるものと同じで、アプリを動かせるかどうかはこの内容で判断されます。',
-            'The Margo Gateway builds the Margo profile from the device facts the flightctl agent reports (CPU cores, memory, architecture, network, device-owner custom info). Same document as PUT /api/v1/profile/{deviceId}; placement is evaluated against it.')
-            : tr('デバイスは「自分に何ができるか」（対応する技術・CPU・メモリ・周辺機器など）を PUT /api/v1/profile/{deviceId} で管理サーバーに報告します。ゲートウェイ型のデバイスは、自分の後に配下の機器の分も報告します。アプリを動かせるかどうかは、この内容で判断されます。',
-            'The client reports each workload target\'s capabilities with PUT /api/v1/profile/{deviceId}; a see-thru gateway reports its children after itself. Placement constraints are evaluated against these.')}</p>`, ['profiles', 'profile-mapping'])}
+          ${specNote(html`<p>${c.flightctlDevice ? tr('flightctl エージェントが報告するデバイス情報（CPU コア数・メモリ・アーキテクチャ・ネットワーク、デバイス所有者が追加した空き容量など）から、Margo ゲートウェイが Margo のプロファイルを組み立てます。形式は PUT /api/v1/profile/{workloadTargetId} で報告されるものと同じで、アプリを動かせるかどうかはこの内容で判断されます。この画面の「デバイス」や「配下の機器」は、仕様の用語では Workload Target（アプリの配置先）です。',
+            'The Margo Gateway builds the Margo profile from the device facts the flightctl agent reports (CPU cores, memory, architecture, network, device-owner custom info). Same document as PUT /api/v1/profile/{workloadTargetId}; placement is evaluated against it. What this screen calls a device or a child is a Workload Target in the specification.')
+            : tr('デバイスは「自分に何ができるか」（対応する技術・CPU・メモリ・周辺機器など）を PUT /api/v1/profile/{workloadTargetId} で管理サーバーに報告します。この画面の「デバイス」や「配下の機器」は、仕様の用語では Workload Target（アプリの配置先）です。何を報告するかは、対応するデプロイ技術（Compose、Helm）ごとの仕様が決めています。ゲートウェイ型のデバイスは、自分の後に配下の機器の分も報告します。アプリを動かせるかどうかは、この内容で判断されます。',
+            'The client reports each Workload Target\'s capabilities with PUT /api/v1/profile/{workloadTargetId} (a device or a child on this screen is a Workload Target in the specification). Which characteristics to report is defined by each deployment technology specification (Compose, Helm). A see-thru gateway reports its children after itself. Placement constraints are evaluated against these.')}</p>`, ['profiles', 'deployment-technology-specifications'])}
           <div class="row" style="margin-bottom:16px">${seg([['visual', tr('一覧で表示', 'Visual'), 'thumbnail-view-small'], ['json', 'JSON (Profile)', 'file-code']], profView, x => { profView = x; state.rerender(); })}</div>
           ${(v?.targets || []).length ? v.targets.map(t => targetPanel(t)) : html`<div class="panel muted">${c.flightctlDevice ? tr('まだありません（flightctl エージェントがデバイス情報を報告すると作られます）。', 'Not yet: built once the flightctl agent reports its device status.') : tr('まだ報告がありません（Margo クライアントがインストールされると始まります）。', 'No profile reported yet.')}</div>`}
         </rh-tab-panel>
         <rh-tab slot="tab">${tr('デプロイ', 'Deployments')} (${deps.length})</rh-tab>
-        <rh-tab-panel><div class="panel" style="padding:0">${!deps.length ? html`<p class="muted" style="padding:24px">${tr('なし', 'None.')}</p>` : html`<table class="simple"><thead><tr><th>${tr('デプロイメント', 'Deployment')}</th><th>deviceId</th><th>${tr('方式', 'Tech')}</th><th>${tr('状態', 'Status')}</th></tr></thead><tbody>
-          ${deps.map(d => html`<tr class="click" @click=${() => go('#/deployments/' + d.id)}><td><b>${d.doc.metadata.name}</b><div class="tiny muted">${d.appId} ${d.version}</div></td><td class="mono">${d.deviceId}</td><td>${profileKeyTag(d.profileKey)}</td><td>${stateTag(d.status?.status?.state, { compact: true })}</td></tr>`)}</tbody></table>`}</div></rh-tab-panel>
+        <rh-tab-panel><div class="panel" style="padding:0">${!deps.length ? html`<p class="muted" style="padding:24px">${tr('なし', 'None.')}</p>` : html`<table class="simple"><thead><tr><th>${tr('デプロイメント', 'Deployment')}</th><th>workloadTargetId</th><th>${tr('方式', 'Tech')}</th><th>${tr('状態', 'Status')}</th></tr></thead><tbody>
+          ${deps.map(d => html`<tr class="click" @click=${() => go('#/deployments/' + d.id)}><td><b>${d.doc.metadata.name}</b><div class="tiny muted">${d.appId} ${d.version}</div></td><td class="mono">${d.workloadTargetId}</td><td>${profileKeyTag(d.profileKey)}</td><td>${stateTag(d.status?.status?.state, { compact: true })}</td></tr>`)}</tbody></table>`}</div></rh-tab-panel>
         ${c.flightctlDevice ? nothing : html`<rh-tab slot="tab">${tr('確認の間隔と停止時間', 'Polling & downtime')}</rh-tab>
         <rh-tab-panel>${settingsPanel(c, id, refresh)}</rh-tab-panel>`}
         ${c.role === 'gateway' && !c.flightctlDevice ? html`<rh-tab slot="tab">${tr('配下の機器', 'Child devices')}</rh-tab><rh-tab-panel>${childrenPanel(c, id, refresh)}</rh-tab-panel>` : nothing}
@@ -239,10 +240,10 @@ function charValue(c) {
 }
 
 function targetPanel(t) {
-  return html`<div class="panel"><div class="panel-h"><rh-icon set="ui" icon=${t.parent ? 'cubes' : 'server'}></rh-icon><h4 class="mono">${t.deviceId}</h4>
+  return html`<div class="panel"><div class="panel-h"><rh-icon set="ui" icon=${t.parent ? 'cubes' : 'server'}></rh-icon><h4 class="mono">${t.workloadTargetId}</h4>
     ${t.parent ? html`<rh-tag color="purple" variant="outline" compact>${tr(`${t.parent} の配下`, `child of ${t.parent}`)}</rh-tag>` : nothing}
     <span class="small muted">revision ${t.revision} · ${ago(t.updatedAt)}</span></div>
-    ${profView === 'json' ? json(t.profile, { title: 'Profile', meta: `PUT /api/v1/profile/${t.deviceId}` }) : !t.profile.characteristics?.length
+    ${profView === 'json' ? json(t.profile, { title: 'Profile', meta: `PUT /api/v1/profile/${t.workloadTargetId.replaceAll('/', '%2F')}` }) : !t.profile.characteristics?.length
       ? html`<p class="small muted">${tr('能力の報告が空です。自分ではアプリを動かさず、配下の機器へ中継するゲートウェイです。', 'Empty characteristics: a gateway that does not host workloads.')}</p>`
       : html`<div class="grid cols-4">${t.profile.characteristics.map(c => html`<div class="panel flat" style="padding:12px 14px;margin:0">
           <div class="small muted">${tr(CHAR_JA[c.key] || c.key, c.key)}</div><div style="font-weight:500">${charValue(c)}</div><div class="mono tiny muted">${c.key}</div></div>`)}</div>`}
@@ -296,7 +297,7 @@ function settingsPanel(c, id, refresh) {
   const toLocal = t => { if (!t) return ''; const d = new Date(t); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const now = Date.now();
   return html`${specNote(html`<p>${tr('デバイスが管理サーバーに指示を確認しに来る「間隔」と「時間帯」、そして事前に分かっている「停止時間」を、利用者が設定できます。停止時間中はデバイスは通信せず、つながらなくてもエラーとして扱いません。',
-    'End users must be able to configure the polling interval rate, the polling period and known downtime. During downtime the client neither communicates nor retries.')}</p>`, ['api-requirements-and-security §Extended device downtime'])}
+    'End users must be able to configure the polling interval rate, the polling period and known downtime. During downtime the client neither communicates nor retries.')}</p>`, ['api-requirements-and-security §Extended WFM Client Downtime'])}
     <div class="panel">
     <label class="field"><span class="lbl">${tr('確認の間隔（秒）', 'Polling interval (seconds)')}</span>
       <input type="number" min="5" style="max-width:200px" .value=${s.pollingIntervalSeconds} @input=${e => edit({ pollingIntervalSeconds: +e.target.value })}>
@@ -336,8 +337,8 @@ function childrenPanel(c, id, refresh) {
     try { await api(`/clients/${id}/settings`, { method: 'PUT', body: { ...s, children } }); toast(tr('配下の機器を更新しました', 'Children updated'), tr('ゲートウェイが配下の機器の能力を報告し直します', 'The gateway re-reports child profiles')); refresh(); }
     catch (e) { toast(tr('拒否されました', 'Rejected'), errorText(e), 'danger'); }
   };
-  return html`${specNote(html`<p>${tr(`ゲートウェイ型のデバイスは、自分の能力の後に、配下の機器ごとの能力を報告します（PUT /api/v1/profile/${id}/<機器名>）。配下の機器へのデプロイはゲートウェイが行います。機器を指定する方法（${id}/<機器名>）と、ゲートウェイにおまかせする方法（${id}/*）があります。機器を「到達不能」にすると、エラーコード 102 を体験できます。`,
-    `A see-thru gateway reports its children after itself and deploys to them — directed (${id}/<child>) or autonomous (${id}/*). Make a child unreachable to see reserved error 102.`)}</p>`, ['profiles §gateways', 'deployment-status §reserved codes'])}
+  return html`${specNote(html`<p>${tr(`ゲートウェイ型のデバイスは、自分の能力の後に、配下の機器ごとの能力を報告します。配下の機器の ID は ${id}/<機器名> で、URL では区切りの「/」を %2F に置き換えて 1 つの区切りにします（PUT /api/v1/profile/${id}%2F<機器名>）。配下の機器へのデプロイはゲートウェイが行います。機器を指定する方法（${id}/<機器名>）と、ゲートウェイにおまかせする方法（${id}/*）があります。機器を「到達不能」にすると、エラーコード 102 を体験できます。配下の機器も、仕様の用語では Workload Target です。`,
+    `A see-thru gateway reports its children after itself. A child Workload Target is named ${id}/<child>; in the route each "/" is percent-encoded as %2F (PUT /api/v1/profile/${id}%2F<child>). The gateway deploys to them — directed (${id}/<child>) or autonomous (${id}/*). Make a child unreachable to see reserved error 102.`)}</p>`, ['profiles §gateways', 'deployment-status §reserved codes'])}
     <div class="grid cols-3">${(s.children || []).map((ch, i) => html`<div class="card">
       <div class="head"><rh-icon set="ui" icon="cubes" size="lg"></rh-icon><div class="grow"><div class="name mono">${id}/${ch.id}</div><div class="small muted">${ch.vendor} ${ch.model} · ${ch.serial}</div></div></div>
       <div class="statline"><span><b>${ch.cores}</b> cores</span><span><b>${ch.memoryGiB}</b> GiB</span><span><b>${ch.storageGiB}</b> GiB ${tr('ストレージ', 'storage')}</span></div>

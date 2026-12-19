@@ -162,7 +162,7 @@ That is why it matters to be able to decide when devices receive updates.
 "Update window per site" on the "Fleet" page lets you set the time window in which the devices at a site may check their ApplicationDeployments.
 To configure devices one by one, use "Polling & downtime" in the device details.
 Both span all three categories.
-The settings themselves come from the specification ([Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)).
+The settings themselves come from the specification ([Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)).
 Configuring them in bulk is a management server feature, and delivering them to the devices is a demo extension (`client-config`).
 
 How updates progress is controlled with the policy's "Pause" and "Devices per wave" (category: management server feature).
@@ -194,7 +194,7 @@ So when you use another management server, use that management server's shared i
 
 The fleet management software vendor's wish is "manage any app and any device."
 flightctl mode shows a setup that makes existing software (flightctl) conform to the Margo specification.
-You can also check 43 items with "Spec conformance."
+You can also check 45 items with "Spec conformance."
 The categories are: specification for the conformance tests, and management server feature for how flightctl mode is built.
 
 ### System integrator

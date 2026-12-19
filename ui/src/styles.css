@@ -247,8 +247,8 @@ ol.lifecycle.big li { font-size: .9rem; } ol.lifecycle.big li .dot { width: 24px
 .ruleset { border: 1px dashed #8a8d90; border-radius: 6px; padding: 8px 12px; background: #fafafa; }
 .rulesets .or { font-size: .75rem; font-weight: 700; color: var(--blue); padding-left: 8px; }
 .fieldmap { display: grid; font-size: .82rem; }
-.fieldmap div { display: grid; grid-template-columns: 200px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
-.fieldmap code { color: #004080; word-break: break-all; }
+.fieldmap div { display: grid; grid-template-columns: 200px 1fr; gap: 14px; padding: 6px 0; border-bottom: 1px solid #eee; }
+.fieldmap code { color: #004080; overflow-wrap: anywhere; }
 .preview-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .err-list { background: #fff8f5; border: 1px solid #f0561d; border-radius: 6px; padding: 10px 14px; font-size: .85rem; margin-bottom: 12px; }
 .err-list ul { margin: 4px 0 0; padding-left: 18px; }

@@ -9,23 +9,24 @@ const MANIFEST = 'application/vnd.margo.manifest.v1+json';
 
 const profileBody = JSON.stringify({ characteristics: [
   { key: 'margo.org/deployment/compose', properties: {} },
-  { key: 'margo.org/nameplate', properties: { vendor: 'Playground Inc.', modelNumber: 'PG-1', serialNumber: 'PG-0001' } },
   { key: 'margo.org/resource/cpu', properties: { cpus: [{ cores: 4, architecture: 'amd64' }] } },
   { key: 'margo.org/resource/memory', properties: { available: 8 } },
   { key: 'margo.org/resource/storage', properties: { available: 64 } },
+  { key: 'margo.org/peripherals', properties: { peripherals: [] } },
+  { key: 'margo.org/interfaces', properties: { interfaces: [{ type: 'ethernet' }] } },
 ] }, null, 2);
 
 const PRESETS = () => [
   { group: tr('1. プロファイル', '1. Profiles'), items: [
     { id: 'prof-put', m: 'PUT', p: `/api/v1/profile/${CID}`, t: tr('プロファイルを報告', 'Report a profile'), body: profileBody,
-      d: tr('このデバイスに何ができるかを報告します。初回は 201、2 回目からは 200（内容を丸ごと置き換え）が返ります。報告すると、デプロイ画面のデプロイ先に表示されます。', 'Reports capabilities: 201 first, then 200 (atomic replace). The target then appears in the deploy wizard.'), ref: 'profiles' },
+      d: tr('このデバイス（仕様の用語では Workload Target）に何ができるかを報告します。報告する項目は、Compose のデプロイ技術の仕様が決めているものです。初回は 201、2 回目からは 200（内容を丸ごと置き換え）が返ります。報告すると、デプロイ画面のデプロイ先に表示されます。', 'Reports the capabilities of this Workload Target, using the characteristics the Compose deployment technology specification defines: 201 first, then 200 (atomic replace). The target then appears in the deploy wizard.'), ref: 'profiles' },
     { id: 'prof-dup', m: 'PUT', p: `/api/v1/profile/${CID}`, t: tr('キーの重複（422）', 'Duplicate keys (422)'), body: JSON.stringify({ characteristics: [{ key: 'margo.org/deployment/compose', properties: {} }, { key: 'margo.org/deployment/compose', properties: {} }] }, null, 2),
       d: tr('同じ項目（キー）を 2 回書くことはできません。こうした内容の誤りは 422 semantic-error になります。', 'Keys must be unique: 422 semantic-error.'), ref: 'problem-types#semantic-error' },
-    { id: 'prof-child', m: 'PUT', p: `/api/v1/profile/${CID}/child-x`, t: tr('ゲートウェイより先に配下の機器を報告（404）', 'Child before parent (404)'), body: JSON.stringify({ characteristics: [] }, null, 2),
-      d: tr('配下の機器の能力は、ゲートウェイ本体の報告の後に送る必要があります。先に送ると 404 gateway-not-found になります。先に「プロファイルを削除」してから試してください。', 'Children must follow their parent; otherwise 404 gateway-not-found.'), ref: 'profiles §gateways' },
-    { id: 'map-put', m: 'PUT', p: `/api/v1/profile/mapping/${CID}`, t: tr('独自の用語の対応付けを登録', 'Put a profile mapping'), body: JSON.stringify({ 'plc.vendor': { key: 'margo.org/nameplate', property: '$.vendor' } }, null, 2),
-      d: tr('メーカー独自の項目名を Margo の標準項目に対応付けます。property には JSONPath で場所を書きます。', 'Maps own terms to Margo characteristics (intent only). property is a JSONPath.'), ref: 'profile-mapping' },
-    { id: 'prof-del', m: 'DELETE', p: `/api/v1/profile/${CID}`, t: tr('プロファイルを削除', 'Delete the profile'), d: tr('成功すると 204。もう一度送ると、もう無いので 404 device-not-found。', '204, then 404 device-not-found.'), ref: 'profiles' },
+    { id: 'prof-child', m: 'PUT', p: `/api/v1/profile/${CID}%2Fchild-x`, t: tr('ゲートウェイより先に配下の機器を報告（404）', 'Child before parent (404)'), body: JSON.stringify({ characteristics: [] }, null, 2),
+      d: tr('配下の機器の ID は「ゲートウェイ/機器名」です。URL では区切りの「/」を %2F に置き換えて送り、管理サーバーが元に戻します。配下の機器の能力は、ゲートウェイ本体の報告の後に送る必要があります。先に送ると 404 gateway-not-found になります。先に「プロファイルを削除」してから試してください。', 'A child is named gateway/child; in the route each "/" is percent-encoded as %2F and the server decodes it. Children must follow their parent; otherwise 404 gateway-not-found.'), ref: 'profiles §gateways' },
+    { id: 'map-put', m: 'PUT', p: `/api/v1/profile/mapping/${CID}`, t: tr('独自の用語の対応付けを登録', 'Put a profile mapping'), body: JSON.stringify({ 'plc.memory': { key: 'margo.org/resource/memory', property: '$.available' } }, null, 2),
+      d: tr('メーカー独自の項目名を、報告した能力の項目に対応付けます。property には JSONPath で場所を書きます。この API は仕様ではまだ「意図の説明」の段階で、正式な一部ではありません。', 'Maps own terms to reported characteristics. property is a JSONPath. This page of the specification documents intent only and is not official yet.'), ref: 'profile-mapping' },
+    { id: 'prof-del', m: 'DELETE', p: `/api/v1/profile/${CID}`, t: tr('プロファイルを削除', 'Delete the profile'), d: tr('成功すると 204。もう一度送ると、もう無いので 404 workload-target-not-found。', '204, then 404 workload-target-not-found.'), ref: 'profiles' },
   ] },
   { group: tr('2. 指示の受け取り', '2. Desired state'), items: [
     { id: 'man', m: 'GET', p: '/api/v1/deployments', h: [['Accept', MANIFEST]], t: tr('指示書一覧（State Manifest）を取得', 'Get the State Manifest'),
@@ -42,7 +43,7 @@ const PRESETS = () => [
   ] },
   { group: tr('3. 状態の報告', '3. Status'), items: [
     { id: 'status', m: 'POST', p: '/api/v1/deployments/{deploymentId}/status', t: tr('デプロイの状態を報告', 'Report deployment status'),
-      body: '{status}', d: tr('デバイスは状態が変わるたびに報告します。初回は 201、2 回目からは 200。デプロイ画面の状態がこの値に変わります。', 'Report on every change: 201 then 200. The deployment page reflects it.'), ref: 'deployment-status' },
+      body: '{status}', d: tr('デバイスは状態が変わるたびに報告します。どのデプロイ先の報告かを workloadTargetId に必ず書きます。初回は 201、2 回目からは 200。デプロイ画面の状態がこの値に変わります。', 'Report on every change, always naming the Workload Target in workloadTargetId: 201 then 200. The deployment page reflects it.'), ref: 'deployment-status' },
     { id: 'status-bad', m: 'POST', p: '/api/v1/deployments/{deploymentId}/status', t: tr('間違った状態を報告（422）', 'Invalid state (422)'),
       body: '{badstatus}', d: tr('仕様にない状態を送ると 422 になります。どの項目が間違っているかが、決まった書式（RFC 9457）で返ってきます。', 'Unknown state: 422 with field errors in RFC 9457 problem details.'), ref: 'problem-types' },
   ] },
@@ -60,9 +61,9 @@ function subst(s) {
   const v = pg.vars;
   return (s || '').replace('{etag}', v.etag || '"<先に State Manifest を取得>"').replace('{deploymentUrl}', v.deploymentUrl || '/api/v1/deployments/<id>/<digest>')
     .replace('{bundleUrl}', v.bundleUrl || '/api/v1/bundles/<digest>').replace(/\{deploymentId\}/g, v.deploymentId || '<deploymentId>')
-    .replace('{status}', JSON.stringify({ deploymentId: v.deploymentId || '<deploymentId>', deviceId: CID, adoptedManifestVersion: v.manifestVersion || 1,
+    .replace('{status}', JSON.stringify({ deploymentId: v.deploymentId || '<deploymentId>', workloadTargetId: CID, adoptedManifestVersion: v.manifestVersion || 1,
       status: { state: 'installed' }, components: (v.components || ['app']).map(n => ({ name: n, state: 'installed' })) }, null, 2))
-    .replace('{badstatus}', JSON.stringify({ deploymentId: v.deploymentId || '<deploymentId>', adoptedManifestVersion: v.manifestVersion || 1, status: { state: 'running' }, components: [] }, null, 2));
+    .replace('{badstatus}', JSON.stringify({ deploymentId: v.deploymentId || '<deploymentId>', workloadTargetId: CID, adoptedManifestVersion: v.manifestVersion || 1, status: { state: 'running' }, components: [] }, null, 2));
 }
 
 function choose(p) {

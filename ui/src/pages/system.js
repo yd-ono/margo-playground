@@ -34,8 +34,8 @@ export const registryPage = {
       ${pageHeader(tr('アプリケーションレジストリ', 'Application registry'),
         tr(`OCI Distribution v1.1 のレジストリ（${info.registry}）です。アプリ開発者がパッケージをアップロード（push）し、管理サーバーはリポジトリ名を教えてもらってそこからアプリを取り込みます。`,
           `An OCI Distribution v1.1 registry (${info.registry}). App developers push packages; the management server lists tags and pulls manifests and blobs.`))}
-      ${specNote(html`<p>${tr('レジストリはアプリを保管する倉庫です。アプリのパッケージは application/vnd.margo.app.v1+json、Compose の部品は application/vnd.org.margo.component.compose+json という種類で保管されます。Helm チャートとコンテナイメージは通常の OCI 形式です。',
-        'Application Packages use artifactType application/vnd.margo.app.v1+json; Compose components application/vnd.org.margo.component.compose+json.')}</p>`, ['application-registry'])}
+      ${specNote(html`<p>${tr('レジストリはアプリを保管する倉庫です。アプリのパッケージは application/vnd.margo.app.v1+json、Compose の部品は application/vnd.org.margo.component.compose+json という種類で保管されます（Compose の部品の決まりは、Compose のデプロイ技術の仕様にあります）。Helm チャートとコンテナイメージは通常の OCI 形式です。',
+        'Application Packages use artifactType application/vnd.margo.app.v1+json; Compose components application/vnd.org.margo.component.compose+json (defined by the Compose deployment technology specification).')}</p>`, ['application-registry', 'deployment-specification-compose'])}
       <div class="grid cols-4" style="margin-bottom:24px">${['application', 'compose-component', 'helm-chart', 'container-image'].map(k => html`<div class="panel" style="margin:0"><div class="kpi">
         <div class="ic ${k === 'application' ? '' : k === 'helm-chart' ? 'purple' : k === 'compose-component' ? 'blue' : 'green'}"><rh-icon set="ui" icon=${k === 'application' ? 'catalog' : k === 'container-image' ? 'container' : 'cubes'}></rh-icon></div>
         <div><div class="v">${counts[k] || 0}</div><div class="t">${kindPill(k)}</div></div></div></div>`)}</div>
@@ -173,12 +173,12 @@ export const observabilityPage = {
       ${pageHeader(tr('モニタリング', 'Observability'),
         tr('各デバイスの OpenTelemetry コレクターが、CPU やメモリ、アプリの動作状況を集めます。利用者が許可したデバイスのデータだけが中央（Prometheus）へ送られ、ここで確認できます。',
           'Each device runs an OpenTelemetry collector. Data leaves a device only after the end user enables export.'))}
-      ${specNote(html`<p>${tr('デバイス側は、すべてのコンテナに「計測データの送り先」を環境変数（HTTP_OTEL_EXPORTER_OTLP_ENDPOINT など）で渡します。アプリはそこへ送るだけで計測できます。外部への送信を最初から設定しておくことは禁止で、利用者が許可して初めて送られます。Kubernetes では、クラスタやイベントなどの情報も集める必要があります。',
-        'The device owner injects the OTLP variables into every container (no sidecar, no auto-instrumentation) and must not pre-configure exporters. Kubernetes devices also provide cluster, events, kubelet stats and metadata.')}</p>`, ['observability/collecting-workload-observability-data'])}
-      <div class="panel"><h3>${tr('中央への送信設定', 'Export settings')}</h3><table class="simple"><thead><tr><th>${tr('デバイス', 'Device')}</th><th>${tr('コレクター', 'Collectors')}</th><th>${tr('報告されたコレクター情報', 'Profile otelCollector')}</th><th>${tr('送信', 'Export')}</th></tr></thead><tbody>
+      ${specNote(html`<p>${tr('デバイス側は、すべてのコンテナに「計測データの送り先」を環境変数（HTTP_OTEL_EXPORTER_OTLP_ENDPOINT など）で渡します。アプリはそこへ送るだけで計測できます。外部への送信を最初から設定しておくことは禁止で、利用者が許可して初めて送られます。ホストの計測データ（CPU、メモリ、ディスク、ネットワークなど）は必ず集めます。これに加えて何を集めるかは、デプロイ技術ごとの仕様が決めています（Compose はコンテナの使用量、Helm は Kubernetes のクラスタやイベントなど）。',
+        'The compute supplier injects the OTLP variables into every container (no sidecar, no auto-instrumentation) and must not pre-configure exporters. Host metrics are always collected; each deployment technology specification adds its own (container stats for Compose; cluster, events, kubelet stats and metadata for Helm).')}</p>`, ['collecting-workload-observability-data', 'deployment-technology-specifications'])}
+      <div class="panel"><h3>${tr('中央への送信設定', 'Export settings')}</h3><table class="simple"><thead><tr><th>${tr('デバイス', 'Device')}</th><th>${tr('コレクター', 'Collectors')}</th><th title=${tr('Playground 独自の特性 x-margo-demo/services の値です', 'Value of the Playground-defined characteristic x-margo-demo/services')}>${tr('報告されたコレクター情報', 'Profile otelCollector')}</th><th>${tr('送信', 'Export')}</th></tr></thead><tbody>
         ${devices.filter(d => d.role !== 'virtual').map(d => {
-          const t = d.targets.find(x => x.deviceId === d.clientId);
-          const otel = t?.profile?.characteristics?.find(c => c.key === 'margo.org/services')?.properties?.otelCollector;
+          const t = d.targets.find(x => x.workloadTargetId === d.clientId);
+          const otel = t?.profile?.characteristics?.find(c => c.key === 'x-margo-demo/services')?.properties?.otelCollector;
           const k8s = d.labels?.['margo.org/k8s'] === 'true';
           return html`<tr><td><a href=${'#/devices/' + d.clientId}><b>${d.clientId}</b></a></td>
             <td class="small">${tr('ホスト（CPU・メモリ・コンテナ・アプリ）', 'host (hostmetrics, podman, OTLP)')}${k8s ? html`<br><rh-tag color="purple" compact>MicroShift</rh-tag> ${tr('クラスタ内（Kubernetes の状態・イベント・Pod の使用量）', 'in-cluster (k8s_cluster, k8s_events, kubeletstats, k8sattributes)')}` : nothing}</td>

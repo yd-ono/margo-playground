@@ -94,11 +94,20 @@ flightctl 本体には、upstream のイメージ `quay.io/flightctl/*-el9:1.5.0
    途中で「The ... mode is installed. Run deploy/uninstall.sh first」と表示されて止まったときは、standalone モードが入っています。
    [モードの切り替えとアンインストール](switching-modes-and-uninstalling.md) に従って片付けてから、もう一度実行してください。
 
-2. UI（`http://<ホストのアドレス>:8800`）を開き、「デバイス」画面の「登録申請」で、各デバイスを「承認」します。
+2. UI（`http://<ホストのアドレス>:8800`）を開き、「デバイス」画面の「承認待ちの登録申請」で、各デバイスを「承認」します。
 
    flightctl エージェントは、起動すると flightctl サーバーに登録申請を出します。それを人が認めるのがこの手順です。
    承認するときに、管理クライアント ID（Margo の中でのデバイスの名前）を指定します。
    役割は常に device です。see-thru gateway は standalone モードでしか使えないためです。
+
+   次の画面は、3 台の VM から登録申請が届いた「デバイス」画面です。
+
+   ![承認待ちの登録申請の一覧。届いた申請、クライアント ID、承認、拒否に番号を付けている](../../images/screens/ja/flightctl-enrollment.png)
+
+   - ① 届いた登録申請です。flightctl のデバイス名、届いてからの時間、申請に付いたラベル、OS と CPU が表示されます。
+   - ② クライアント ID です。構築スクリプトが付けた名前（ラベル `margo.org/provisioned-name`）が入っています。書き換えることもできます。
+   - ③ 「承認」を押すと、デバイスが管理対象に加わります。
+   - ④ 「拒否」を押すと、申請を断ります。
 
    毎回の承認を省きたいときは、「管理サーバーの設定」の「登録申請の自動承認」を有効にします。
 
@@ -183,8 +192,8 @@ Compose Archive の補助ファイルは、デバイスの設定配信で `/var/
 
 次の機能は、デバイスに Margo 管理クライアントがいることを前提にしています。そのため、flightctl モードでは使えません。
 
-- [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) と配下の機器（子のワークロードターゲット）。子のターゲットへのデプロイは flightctl に渡さず、失敗として報告します。
-- ポーリング間隔・時間帯・停止時間（[Extended device downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）の設定。flightctl エージェントは、自分の更新方針に従います。
+- [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) と配下の機器（子のワークロードターゲット）。子のターゲットは作られないので、子のターゲットを指定した新しいデプロイは 404 で断られます。すでにある子のターゲット宛てのデプロイは flightctl に渡さず、失敗として報告します。
+- ポーリング間隔・時間帯・停止時間（[Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）の設定。flightctl エージェントは、自分の更新方針に従います。
 - デバイス用の Margo の身元証明書の発行・更新・取得方式の切り替え・再登録。これらの操作は 409 を返します。
 
 詳しくは [Margo 仕様要件と実装の対応](../references/spec-compliance.md#既知の制約デモ環境としての割り切り) を参照してください。

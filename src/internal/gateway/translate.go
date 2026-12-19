@@ -331,7 +331,7 @@ func sortedFiles(m map[string][]byte) []string {
 // ClientFileConfig is /etc/margo/client.yaml on a device.
 type ClientFileConfig struct {
 	ClientID         string         `yaml:"clientId"`
-	DeviceID         string         `yaml:"deviceId"`
+	WorkloadTargetID string         `yaml:"workloadTargetId"`
 	Role             string         `yaml:"role"`
 	WFMURL           string         `yaml:"wfmUrl"`
 	DiscoveryURL     string         `yaml:"discoveryUrl"`
@@ -552,7 +552,7 @@ func (g *Gateway) SyncClient(clientID string) error {
 	}
 	var results []res
 	for _, d := range deps {
-		if strings.Contains(d.DeviceID, "/") {
+		if strings.Contains(d.WorkloadTargetID, "/") {
 			// see-thru gateway children need a Margo WFM client on the gateway device
 			results = append(results, res{id: d.ID, mode: "flightctl", err: fmt.Errorf("child workload targets need a see-thru gateway WFM client (standalone mode)")})
 			continue
@@ -560,7 +560,7 @@ func (g *Gateway) SyncClient(clientID string) error {
 		if d.Placement != nil && !d.Placement.Eligible {
 			// forced past the WFM's placement check: the adapter (acting as the
 			// device's WFM client) evaluates the constraints and withholds it
-			results = append(results, res{id: d.ID, mode: "flightctl", err: fmt.Errorf("withheld: the placement constraints are not satisfied by %s", d.DeviceID)})
+			results = append(results, res{id: d.ID, mode: "flightctl", err: fmt.Errorf("withheld: the placement constraints are not satisfied by %s", d.WorkloadTargetID)})
 			continue
 		}
 		wa, wf, err := g.workloadApps(d)

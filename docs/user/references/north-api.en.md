@@ -66,7 +66,7 @@ curl -s http://127.0.0.1:8480/wfm/v1/info
 
 ```json
 {
-  "specification": "Margo pre-draft (Workload Management API 1.0.0-rc.3, Trust Bundle API 1.0.0-rc.3)",
+  "specification": "Margo pre-draft (Preview Release 4: Workload Management API 1.0.0-rc.4, Trust Bundle API 1.0.0-rc.4)",
   "trustDomain": "margo.demo",
   "wfmId": "flightctl-wfm",
   "wfmSpiffeId": "spiffe://margo.demo/margo/wfm/flightctl-wfm",
@@ -109,7 +109,7 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/catalog \
   -d '{"repository": "margo/apps/hello-world"}'
 ```
 
-Send `{"repository": "...", "version": "..."}` to `POST /evaluate`. The response is an array of `{clientId, deviceId, parent, isGateway, results}`, one per deployment target. `results` holds the placement evaluation for each profile ID. Profiles without an ID are shown by number, such as `#0`.
+Send `{"repository": "...", "version": "..."}` to `POST /evaluate`. The response is an array of `{clientId, workloadTargetId, parent, isGateway, results}`, one per deployment target. `results` holds the placement evaluation for each profile ID. Profiles without an ID are shown by number, such as `#0`.
 
 To learn how to build packages, see [Building application packages](../building/building-application-packages.en.md).
 
@@ -465,7 +465,7 @@ Delivers polling settings to all matching devices at once. For example, to limit
 
 The response is `{"changed": [...], "skipped": [...]}`. Devices in flightctl mode are left unchanged and listed in `skipped`. Changed devices receive the settings right away.
 
-These settings correspond to [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) in the specification.
+These settings correspond to [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) in the specification.
 
 ### POST /wfm/v1/simulator/devices
 
@@ -513,8 +513,8 @@ Deploys a catalog app to the specified device. Deploying from the UI's catalog p
 | `repository` | Repository of the application package (for example, `margo/apps/hello-world`) |
 | `version` | Version |
 | `profileId` | Deployment profile ID (a number such as `#0` if there is no ID) |
-| `deviceId` | Deployment target: `edge-01`, a child device `gw-01/sensor-a`, or autonomous placement `gw-01/*` |
-| `clientId` | Disambiguates when the same `deviceId` exists on several clients (optional) |
+| `workloadTargetId` | Deployment target: `edge-01`, a child device `gw-01/sensor-a`, or autonomous placement `gw-01/*` |
+| `clientId` | Disambiguates when the same `workloadTargetId` exists on several clients (optional) |
 | `name` / `namespace` | `metadata.name` / `metadata.namespace` (defaults: `<app ID>-<first 8 characters of the ID>` and `margo`) |
 | `values` | Parameter values |
 | `force` | Creates the deployment even if placement constraints are not met or ports conflict |
@@ -526,15 +526,15 @@ For example, to install Hello World 1.0.0 on edge-01, send the following. On suc
 curl -s -X POST http://127.0.0.1:8480/wfm/v1/deployments \
   -H 'Content-Type: application/json' \
   -d '{"repository": "margo/apps/hello-world", "version": "1.0.0",
-       "profileId": "hello-world-compose", "deviceId": "edge-01",
+       "profileId": "hello-world-compose", "workloadTargetId": "edge-01",
        "values": {"greeting": "Hello", "addressee": "Osaka"}}'
 ```
 
 The status code tells you why a request failed. `404` means the package or version does not exist, or the deployment target has not reported a profile.
 
-`409` means the target client is not active, or `deviceId` spans several clients. A host port already in use also returns `409`, which `force` can override.
+`409` means the target client is not active, or `workloadTargetId` spans several clients. A host port already in use also returns `409`, which `force` can override.
 
-`422` means the profile does not exist, `deviceId` is invalid, or parameter validation failed. This includes the case where the autonomous placement target is not a see-thru gateway. Unmet placement constraints also return `422`, which `force` can also override.
+`422` means the profile does not exist, `workloadTargetId` is invalid, or parameter validation failed. This includes the case where the autonomous placement target is not a see-thru gateway. Unmet placement constraints also return `422`, which `force` can also override.
 
 ### POST /wfm/v1/deployments/yaml
 

@@ -104,6 +104,10 @@ One thing worth remembering makes the code easier to read. For a client that has
 
 Deployment YAML and bundles are stored not in `state.json` but under `/data/blobs`, named by digest (`blobCache`).
 
+State saved by an older version of the Playground still loads. Before Preview Release 4, the Workload Target was stored under the name `deviceId`. `OpenStore` renames it to `workloadTargetId` on load (`margo.UpgradeStoredJSON`). At startup, `rerenderLegacyDeployments` renders again the ApplicationDeployment YAML that was written with the old name. The digest of the YAML changes, so the State Manifest version goes up and the devices receive the re-rendered documents. This only concerns the saved files; the API does not accept the old name.
+
+In the catalog, a package version can be published again under the same version. When `RegisterPackage` notices that the manifest digest of a version has changed, it rebuilds the ApplicationDeployments made from that version with the new application description.
+
 ## Request flow in the Workload Management API
 
 A request to the Workload Management API passes four gates in order. The diagram below shows that order and the response returned when a request fails at each gate.
@@ -121,6 +125,8 @@ flowchart TD
     E -- "No" --> F["Handler<br/>Profile, State Manifest, YAML,<br/>bundle, Deployment Status"]
     F --> G["Update Store<br/>record event"]
 ```
+
+The `{workloadTargetId}` in the Profile and Profile mapping paths is a single path segment. A child device's ID arrives with `/` as `%2F`, as in `gw-01%2Fsensor-a`, so `targetSegment` decodes it before passing it to the handler (see [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) in the specification). A path that still contains a literal `/` matches no endpoint and returns `404`. The `instance` of problem details and the interface monitor record the path as it arrived (still with `%2F`).
 
 By the time a request reaches a handler, the caller's identity is already settled. So the handler never has to work out the caller from the contents of the request. The next section, "Authentication and authorization", explains each gate in detail.
 
@@ -205,7 +211,7 @@ The other input is the deployment's workloads. `workloadApps` turns components i
 
 Not every deployment is passed to flightctl as is. In the following cases, the deployment is held back or handled differently.
 
-A deployment addressed to a child of a see-thru gateway (`deviceId` contains `/`) gets the error `child workload targets need a see-thru gateway WFM client (standalone mode)`. Delivering to a child requires a management client running on the gateway device.
+A deployment addressed to a child of a see-thru gateway (`workloadTargetId` contains `/`) gets the error `child workload targets need a see-thru gateway WFM client (standalone mode)`. Delivering to a child requires a management client running on the gateway device.
 
 A deployment that was forced even though its placement constraints are not met (`Placement.Eligible` is false) is held back and not passed to flightctl (`withheld: the placement constraints are not satisfied by ...`). It is treated as if the adapter, acting as the device's management client, evaluated the placement and declined.
 
@@ -247,13 +253,13 @@ The "only when changed" that appears twice in the diagram is the crux. Writing t
 
 ### Building the Profile
 
-`adapterProfile` builds Margo's device capabilities (Profile, [specification](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics)) from the `status.systemInfo` of the flightctl device.
+`adapterProfile` builds Margo's device capabilities (Profile; the [Compose](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md) and [Helm](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md) deployment technology specifications) from the `status.systemInfo` of the flightctl device.
 
-The nameplate information `margo.org/nameplate` gets `biosVendor` (or `Unknown` if absent), `productName` and `productSerial`. If there is no `productSerial`, `productUuid` is used, and failing that, the device name.
+The nameplate information `x-margo-demo/nameplate` (a characteristic of this Playground) gets `biosVendor` (or `Unknown` if absent), `productName` and `productSerial`. If there is no `productSerial`, `productUuid` is used, and failing that, the device name.
 
 The CPU entry `margo.org/resource/cpu` is built from the larger of `cpuCores` and `cpuProcessors`, plus `architecture`. Architectures are mapped from `x86_64` to `amd64` and from `aarch64` to `arm64`. The memory entry `margo.org/resource/memory` uses `customInfo.margoMemoryAvailableGiB`, falling back to `memoryTotalKb`. The storage entry `margo.org/resource/storage` is `customInfo.margoStorageAvailableGiB`.
 
-The rest are presence checks. If `netInterfaceDefault` exists, one `ethernet` is added to `margo.org/interfaces`. If the flightctl app `margo-otel-collector` is `Running`, `margo.org/services` is set to `otelCollector: true`. For deployment types, Compose is always supported, and Helm is supported when the label `margo.org/k8s=true` is present.
+The rest are presence checks. If `netInterfaceDefault` exists, one `ethernet` is added to `margo.org/interfaces`. The peripherals `margo.org/peripherals` are reported as an empty list, because flightctl does not know them. If the flightctl app `margo-otel-collector` is `Running`, the Playground characteristic `x-margo-demo/services` is set to `otelCollector: true`. For deployment types, Compose is always supported, and Helm is supported when the label `margo.org/k8s=true` is present.
 
 Host information (`hostname`, `kernel`, `distroName`, `distroVersion`, `netIpDefault`, `agentVersion` and so on) goes into the Profile extension `x-margo-demo-extensions.host`. `agent` is `flightctl-agent (via Margo Gateway adapter)` and `mode` is `flightctl`.
 

@@ -117,7 +117,7 @@ func timeoutOf(p margo.ComponentProperties) time.Duration {
 	return 10 * time.Minute
 }
 
-func isDelegated(st *DepState) bool { return strings.Contains(st.Doc.Metadata.DeviceID, "/") }
+func isDelegated(st *DepState) bool { return strings.Contains(st.Doc.Metadata.WorkloadTargetID, "/") }
 
 // componentState derives the Margo state of a compose component from containers.
 func componentState(cs []pContainer, removing bool, since time.Duration, timeout time.Duration) (string, *margo.StatusError) {
@@ -225,12 +225,17 @@ func (r *Runtime) Observe(st *DepState) margo.DeploymentStatusManifest {
 	doc := st.Doc
 	s := margo.DeploymentStatusManifest{DeploymentID: st.ID, AdoptedManifestVersion: st.AdoptedVersion}
 	if isDelegated(st) {
-		s.DeviceID = doc.Metadata.DeviceID
+		// on behalf of a child: the child's full hierarchy
+		s.WorkloadTargetID = doc.Metadata.WorkloadTargetID
 		if st.TargetDevice != "" {
-			s.DeviceID = st.TargetDevice // autonomous placement outcome
+			s.WorkloadTargetID = st.TargetDevice // autonomous placement outcome
+		} else if strings.HasSuffix(s.WorkloadTargetID, "/*") {
+			// "gw/*" with no child selected (yet, or the gateway failed to select
+			// one): nothing hosts the deployment but the gateway reporting it
+			s.WorkloadTargetID = r.c.cfg.WorkloadTargetID
 		}
 	} else {
-		s.DeviceID = r.c.cfg.DeviceID
+		s.WorkloadTargetID = r.c.cfg.WorkloadTargetID
 	}
 	since := time.Since(st.AdoptedAt)
 	var states []string
@@ -307,14 +312,14 @@ func (r *Runtime) Adopt(st *DepState) {
 		return // flightctl mode: the flightctl agent applies the workload on this device
 	}
 	if r.c.cfg.Role != "gateway" {
-		st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.DeviceID, Message: "Unknown child device ID"}
+		st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.WorkloadTargetID, Message: "Unknown child Workload Target ID"}
 		return
 	}
-	want := st.Doc.Metadata.DeviceID
+	want := st.Doc.Metadata.WorkloadTargetID
 	parent := want[:strings.LastIndex(want, "/")]
 	childID := want[strings.LastIndex(want, "/")+1:]
-	if parent != r.c.cfg.DeviceID {
-		st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.DeviceID, Message: "Unknown child device ID"}
+	if parent != r.c.cfg.WorkloadTargetID {
+		st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.WorkloadTargetID, Message: "Unknown child Workload Target ID"}
 		return
 	}
 	var child *ChildTarget
@@ -329,7 +334,7 @@ func (r *Runtime) Adopt(st *DepState) {
 			}
 		}
 		if child == nil {
-			st.ChildError = &margo.StatusError{Code: "NO_ELIGIBLE_CHILD", Source: r.c.cfg.DeviceID, Message: "no reachable child workload target satisfies the placement constraints"}
+			st.ChildError = &margo.StatusError{Code: "NO_ELIGIBLE_CHILD", Source: r.c.cfg.WorkloadTargetID, Message: "no reachable child workload target satisfies the placement constraints"}
 			return
 		}
 		r.c.logf("autonomous placement for %s selected child %s", st.ID[:8], child.ID)
@@ -340,17 +345,17 @@ func (r *Runtime) Adopt(st *DepState) {
 			}
 		}
 		if child == nil {
-			st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.DeviceID, Message: "Unknown child device ID"}
+			st.ChildError = &margo.StatusError{Code: margo.ErrCodeUnknownChild, Source: r.c.cfg.WorkloadTargetID, Message: "Unknown child Workload Target ID"}
 			return
 		}
 		if !child.Reachable {
-			st.ChildError = &margo.StatusError{Code: margo.ErrCodeChildUnreachable, Source: r.c.cfg.DeviceID, Message: "Child device unreachable"}
+			st.ChildError = &margo.StatusError{Code: margo.ErrCodeChildUnreachable, Source: r.c.cfg.WorkloadTargetID, Message: "Child Workload Target unreachable"}
 			return
 		}
 	}
-	st.TargetDevice = r.c.cfg.DeviceID + "/" + child.ID
+	st.TargetDevice = r.c.cfg.WorkloadTargetID + "/" + child.ID
 	if st.Doc.Spec.DeploymentProfile.Key != margo.DeploymentKeyCompose {
-		st.ChildError = &margo.StatusError{Code: "UNSUPPORTED_TECHNOLOGY", Source: r.c.cfg.DeviceID, Message: "child targets support compose only"}
+		st.ChildError = &margo.StatusError{Code: "UNSUPPORTED_TECHNOLOGY", Source: r.c.cfg.WorkloadTargetID, Message: "child targets support compose only"}
 		return
 	}
 	go r.applyChild(st, child.ID)

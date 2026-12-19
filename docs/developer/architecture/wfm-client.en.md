@@ -25,7 +25,7 @@ The configuration file is delivered by the bootstrap script in standalone mode. 
 
 | Item | Contents |
 |---|---|
-| `clientId`, `deviceId`, `role` | Client ID, workload target ID, `device` or `gateway`. In the common image for zero-touch onboarding, `clientId` is empty ([Identity](#identity)) |
+| `clientId`, `workloadTargetId`, `role` | Client ID, workload target ID, `device` or `gateway`. In the common image for zero-touch onboarding, `clientId` is empty ([Identity](#identity)) |
 | `wfmUrl`, `discoveryUrl`, `trustDomain` | Workload Management API (`https://192.168.150.2:443`), discovery document of the certificate issuing service (Margo Identity Service), trust domain |
 | `initialTrust`, `trustBundle` | Initial trust anchor for verifying the certificate issuing service, statically provided trust bundle |
 | `acquisitionMode`, `enrollmentUrl`, `enrollmentToken`, `csrPath`, `importChain` | How the identity certificate is acquired ([identity-and-trust.en.md](identity-and-trust.en.md)) |
@@ -72,7 +72,7 @@ The frequency of each step follows the specification. The trust bundle is refres
 
 Device capabilities ([Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#route-and-http-methods)) are reported when their contents change and every 5 minutes. Small fluctuations in free memory and free storage alone, however, are not reported right away; they wait for the 5-minute report. `profileChanged` makes this decision using `ProfileSig`, a hash that excludes those values.
 
-Polling of the [State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) happens at each configured polling interval, and only inside the polling window. During a downtime ([Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)), the client does not communicate with the management server at all.
+Polling of the [State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) happens at each configured polling interval, and only inside the polling window. During a downtime ([Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)), the client does not communicate with the management server at all.
 
 ### Handling failures
 
@@ -153,7 +153,7 @@ For a deployment that disappeared from the list, it sets `Removing` and calls `R
 
 Where `reconcile` decides *what* to do, `Runtime` (`runtime.go`, `standalone.go`) handles *how*. It has three operations: applying, observing and removing workloads. To observe containers, it uses the host's podman API socket (`/run/podman/podman.sock`).
 
-`Adopt` first checks whether the deployment is addressed to this device. If so, it evaluates the placement constraints with `hostCharacteristics()`; if they are not met, it records `PLACEMENT_CONSTRAINTS_NOT_SATISFIED` and stops. If they are met, it runs `applyHost` in a separate goroutine. If the deployment is addressed to a child target (`deviceId` contains `/`), it goes on to the [see-thru gateway](#see-thru-gateway) processing.
+`Adopt` first checks whether the deployment is addressed to this device. If so, it evaluates the placement constraints with `hostCharacteristics()`; if they are not met, it records `PLACEMENT_CONSTRAINTS_NOT_SATISFIED` and stops. If they are met, it runs `applyHost` in a separate goroutine. If the deployment is addressed to a child target (`workloadTargetId` contains `/`), it goes on to the [see-thru gateway](#see-thru-gateway) processing.
 
 `Remove` deletes with `removeHost`. For a deployment addressed to a child target, it runs `podman-compose down` on the child's project.
 
@@ -175,9 +175,9 @@ In standalone mode, the client installs workloads itself. The implementation is 
 
 `applyHost` applies components one by one in the order they are declared. It uses `busy` for mutual exclusion so the same deployment is never run twice at the same time.
 
-For a Compose (`margo.org/deployment/compose`) component, it first fetches the Compose archive from the registry with `fetchCompose`. It checks `artifactType` and the layer format, and validates the archive with `gateway.ValidateComposeArchive` ([Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure)).
+For a Compose (`margo.org/deployment/compose`) component, it first fetches the Compose archive from the registry with `fetchCompose`. It checks `artifactType` and the layer format, and validates the archive with `gateway.ValidateComposeArchive` ([Compose Archive Structure](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure)).
 
-Once validation passes, it extracts the archive to `/var/lib/margo/workloads/<id>/<comp>/`. It writes `MARGO_DEPLOYMENT_ID`, `MARGO_COMPONENT`, `MARGO_APPLICATION_ID` and the parameters to `.env`, and runs `podman-compose -p <project> up -d`. For a new version it adds `--force-recreate`. If `wait` is enabled, it waits until the component is running or has failed before moving on to the next one ([meaning of wait](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose)).
+Once validation passes, it extracts the archive to `/var/lib/margo/workloads/<id>/<comp>/`. It writes `MARGO_DEPLOYMENT_ID`, `MARGO_COMPONENT`, `MARGO_APPLICATION_ID` and the parameters to `.env`, and runs `podman-compose -p <project> up -d`. For a new version it adds `--force-recreate`. If `wait` is enabled, it waits until the component is running or has failed before moving on to the next one ([meaning of wait](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling)).
 
 For a Helm (`margo.org/deployment/helm`) component, it fails if there is no `KUBECONFIG`. It collects the parameters into `values.json` using dot-separated paths and runs the following command.
 
@@ -209,15 +209,15 @@ Factories have equipment that cannot run a management client by itself. A see-th
 
 ```mermaid
 flowchart LR
-    wfm["Management server"] -- "Deployment for a child<br/>deviceId = gw-01/child-a" --> gw["gw-01<br/>management client (role: gateway)"]
+    wfm["Management server"] -- "Deployment for a child<br/>workloadTargetId = gw-01/child-a" --> gw["gw-01<br/>management client (role: gateway)"]
     gw -- "Applies on its behalf" --> ca["child-a"]
     gw -- "Applies on its behalf" --> cb["child-b"]
     gw -- "Profile: itself, gw-01/child-a, gw-01/child-b" --> wfm
 ```
 
-From the management server, a child appears as a target with a name like `gw-01/child-a`. Profiles are reported for the gateway itself first, followed by `<gateway>/<child>`. The gateway's own profile has empty capabilities if `gatewayHostsWorkloads` is false.
+From the management server, a child appears as a target with a name like `gw-01/child-a`. Profiles are reported for the gateway itself first, followed by `<gateway>/<child>`. When a child ID goes into the URL, `margo.TargetRouteParam` turns `/` into `%2F` ([Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)). The `workloadTargetId` of a status report carries the child ID as it is (`gw-01/child-a`). The gateway's own profile has empty capabilities if `gatewayHostsWorkloads` is false.
 
-When the `deviceId` of a child deployment is `<gateway>/*`, it means autonomous placement. The gateway picks the first child that satisfies the placement constraints and is reachable. If there is no such child, the result is `NO_ELIGIBLE_CHILD`. Only Compose can be delivered to children; any other method results in `UNSUPPORTED_TECHNOLOGY`. A child's workload is extracted to `/var/lib/margo/children/<child>/<id>/<comp>/`, with the project name `child-<child>-<id>-<comp>`.
+When the `workloadTargetId` of a child deployment is `<gateway>/*`, it means autonomous placement. The gateway picks the first child that satisfies the placement constraints and is reachable. If there is no such child, the result is `NO_ELIGIBLE_CHILD`. Only Compose can be delivered to children; any other method results in `UNSUPPORTED_TECHNOLOGY`. A child's workload is extracted to `/var/lib/margo/children/<child>/<id>/<comp>/`, with the project name `child-<child>-<id>-<comp>`.
 
 For errors the gateway generates itself, it uses the codes reserved by the specification (`pkg/margo/types.go`).
 
@@ -225,7 +225,7 @@ For errors the gateway generates itself, it uses the codes reserved by the speci
 - `102` (`ErrCodeChildUnreachable`) is used when a child is unreachable (`reachable: false`).
 - `103` (`ErrCodeAutonomousNotSupported`) is the code for not supporting autonomous placement. The constant is defined, but this client supports autonomous placement, so it is not used.
 
-The `source` of these errors is the gateway's device ID. The `source` of a component error, on the other hand, is the component name.
+The `source` of these errors is the gateway's `workloadTargetId`. The `source` of a component error, on the other hand, is the component name.
 
 ## Identity
 
@@ -237,7 +237,7 @@ The other mode, installed, has the operator place a key and identity certificate
 
 The third is zero-touch onboarding, a custom extension of standalone mode ([zero-touch-and-fleet.en.md](zero-touch-and-fleet.en.md#zero-touch-onboarding)). It is used the first time, when there is no enrollment token and `idevidCert` is present. The client presents the manufacturer's factory certificate (Initial Device Identifier: a certificate the manufacturer installs at the factory) as its TLS client certificate and sends the certificate signing request without a token.
 
-Several functions work together in the zero-touch onboarding flow. `initialTrustClient` presents the factory certificate when there is no valid identity certificate. If `clientId` is empty, `adoptIdentity` determines `clientId` and `deviceId` from the SPIFFE ID of the received identity certificate. This also happens when the configuration is loaded.
+Several functions work together in the zero-touch onboarding flow. `initialTrustClient` presents the factory certificate when there is no valid identity certificate. If `clientId` is empty, `adoptIdentity` determines `clientId` and `workloadTargetId` from the SPIFFE ID of the received identity certificate. This also happens when the configuration is loaded.
 
 Until onboarding completes, `Run` retries onboarding every 10 seconds and does not proceed to the Workload Management API. The role is overridden by `role` in the `client-config` extension (`applyExt`). From the second time on, renewal uses the identity certificate, just as in normal enrolled mode.
 
@@ -247,7 +247,7 @@ A received chain is not imported right away. The client first confirms that it c
 
 ## Profile
 
-`profile.go` collects the device capabilities and reports them with `PUT /api/v1/profile/{id}`. It collects CPU, memory, storage, architecture, network interfaces, peripherals, and whether a collector and Helm are present. Profiles of children that have disappeared are removed with `DELETE`.
+`profile.go` collects the device capabilities and reports them with `PUT /api/v1/profile/{workloadTargetId}`. It collects the key of each supported deployment technology (Compose, Helm) and what those two specifications require: CPUs, memory, storage, peripherals, and network interfaces. Peripherals are reported as an empty list when there are none. The nameplate (`x-margo-demo/nameplate`) and the presence of a collector (`x-margo-demo/services`) are characteristics of this Playground. Profiles of children that have disappeared are removed with `DELETE`.
 
 The device's own profile includes the OS, kernel, host name, addresses and mode as the vendor extension `x-margo-demo-extensions.host` (`hostExtension`). This is used for display in the UI and as the target of the SSH terminal, not for placement decisions.
 

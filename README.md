@@ -29,10 +29,10 @@ standalone モードで margo.org のユーザーストーリーを実機で体�
 詳しくは [インストールの準備](docs/user/installing/preparing-installation.md) を参照してください。
 
 準備ができたら、参照ソースを取得してから構築スクリプトを実行します。
-`references/` には、参照するソース（flightctl と Margo 仕様）を、デモを作ったときのコミットに固定して取得します。どちらもこのリポジトリには含めません。
+`references/` には、参照するソース（flightctl、Margo 仕様の Preview Release 4、Compose と Helm のデプロイ技術の仕様）を、デモを作ったときのコミットに固定して取得します。どれもこのリポジトリには含めません。
 
 ```bash
-tools/fetch-references.sh            # references/flightctl と references/specification を取得（初回のみ）
+tools/fetch-references.sh            # references/ に flightctl と Margo 仕様（本体とデプロイ技術の仕様 2 つ）を取得
 deploy/up.sh                         # standalone モード: ネットワーク → Margo 層 → VM 作成 → Margo クライアント導入（60-standalone-devices.sh）
 MARGO_MODE=flightctl deploy/up.sh    # flightctl モード: ネットワーク → flightctl → Margo 層 → VM 作成/エージェント登録
 ```
@@ -93,8 +93,9 @@ Margo の仕様や業界の資料には、英語の略語がたくさん出て�
 
 ## 特徴
 
+このデモは、Margo 仕様の Preview Release 4（2026-12-15。ワークロード管理 API 1.0.0-rc.4）に沿っています。Compose と Helm に固有の決まりは、本体から切り出された[デプロイ技術の仕様](https://docs.margo.org/deployment-technology-specifications/registry)に従います。
 このデモには、目的の違う 2 つのモードがあります。
-既定の standalone モードは、Margo 仕様を完全に再現するリファレンス構成です。アプリを配る管理サーバー（Workload Fleet Manager）とデバイス上の Margo 管理クライアントが、[Margo のワークロード管理 API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3)（Workload Management API）でやり取りします。通信は、身元証明書（SPIFFE Verifiable Identity Document）を見せ合う相互 TLS で守ります。
+既定の standalone モードは、Margo 仕様を完全に再現するリファレンス構成です。アプリを配る管理サーバー（Workload Fleet Manager）とデバイス上の Margo 管理クライアントが、[Margo のワークロード管理 API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4)（Workload Management API）でやり取りします。通信は、身元証明書（SPIFFE Verifiable Identity Document）を見せ合う相互 TLS で守ります。
 もう 1 つの flightctl モードは、既存のソフトウェア（flightctl）を Margo 仕様に準拠させる構成です。Margo Gateway が上に立ち、その下のサーバーとエージェントは flightctl だけです。デバイスに Margo 管理クライアントはなく、Gateway の flightctl アダプターがその役割を受け持ちます。
 どちらのモードでも、同じ UI と同じ管理 API（north API）を使えます。
 
@@ -109,13 +110,13 @@ Margo の仕様や業界の資料には、英語の略語がたくさん出て�
 さらに、仕様をひととおり確かめるための見せ場がそろっています。
 カタログでは、Application Registry から取り込んだ 3 つの Application Package を扱います。Hello World 1.0.0/1.1.0、Line Monitor 2.1.0/2.2.0（架空の Kaizen Analytics）、Vision Inspector（架空の OptiSense Vision）です。
 デプロイでは、[配置の条件](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes)を理由付きで判定し、Compose（edge-01）、Helm（edge-02、MicroShift）、[see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways)（gw-01、standalone のみ）に配れます。
-更新・削除、[予約されたエラーコード](https://docs.margo.org/specification/margo-management-interface/deployment-status/#error-attributes)、[確認の間隔と停止時間](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)（standalone のみ）、[再試行](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#retry-semantics)も試せます。
+更新・削除、[予約されたエラーコード](https://docs.margo.org/specification/margo-management-interface/deployment-status/#error-attributes)、[確認の間隔と停止時間](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)（standalone のみ）、[再試行](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#retry-semantics)も試せます。
 証明書では、デバイス内の鍵生成と、証明書の発行申請（Certificate Signing Request、[enrolled 方式](https://docs.margo.org/specification/identity/credential-provisioning/#acquisition-modes)）による身元証明書の発行・更新、通信の停止（retire）、[ルート CA の入れ替え](https://docs.margo.org/specification/identity/identity-lifecycle/#trust-anchor-rotation-playbook)（4 手順）を見せられます。
 [可観測性](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#exporting-observability-data)では、データ送信を許可したデバイスのメトリクスを中央の Prometheus で確かめます。
 
 最後に、動いていることを自分の目で確かめる道具があります。
 API プレイグラウンドは、ワークロード管理 API に相互 TLS の本物の要求を送り、ヘッダーや problem details の意味を確かめる画面です。
-仕様準拠テストは、43 項目を実際の相互 TLS 通信で検査します。
+仕様準拠テストは、45 項目を実際の相互 TLS 通信で検査します。
 ターミナルでは、エッジデバイスにブラウザからログインし、コンテナや Pod、ログ、HTTP 応答を確認できます。
 
 見せる手順は [デモシナリオ](docs/user/using/demo-scenarios.md) に、仕様要件との対応表は [Margo 仕様要件と実装の対応](docs/user/references/spec-compliance.md) にあります。
@@ -242,7 +243,7 @@ platform/      デバイス所有者のプラットフォーム部品（MicroShi
 images/        Containerfile（gateway、client、ui、demo-app）
 packages/      サンプル Application Package（margo.yaml + resources、Compose Archive、Helm chart）
 tools/         補助ツール
-references/    Margo 仕様と flightctl のソース（参照のみ。tools/fetch-references.sh で取得、git 管理対象外）
+references/    Margo 仕様（本体、Compose と Helm のデプロイ技術の仕様）と flightctl のソース（参照のみ。tools/fetch-references.sh で取得、git 管理対象外）
 .state/        生成物（証明書の基盤・設定・DB・レジストリ・VM 鍵、git 管理対象外）
 ```
 

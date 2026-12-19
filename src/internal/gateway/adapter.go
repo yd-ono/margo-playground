@@ -55,6 +55,11 @@ func (g *Gateway) adaptAll() {
 		if err != nil {
 			continue
 		}
+		if ls, err := g.Fctl.LastSeen(p.dev); err == nil && ls != "" {
+			if st, ok := dev["status"].(map[string]interface{}); ok {
+				st["lastSeen"] = ls // the "last contact" of an adapted device
+			}
+		}
 		g.adaptDevice(p.id, dev)
 	}
 }
@@ -116,12 +121,14 @@ func adapterProfile(dev map[string]interface{}, labels map[string]string) ([]mar
 		ifs = append(ifs, map[string]interface{}{"type": "ethernet"})
 	}
 	chars := []margo.Characteristic{
-		{Key: "margo.org/nameplate", Properties: map[string]interface{}{"vendor": vendor, "modelNumber": str(si, "productName"), "serialNumber": serial}},
+		{Key: margo.CharNameplate, Properties: map[string]interface{}{"vendor": vendor, "modelNumber": str(si, "productName"), "serialNumber": serial}},
 		{Key: "margo.org/resource/cpu", Properties: map[string]interface{}{"cpus": []interface{}{map[string]interface{}{"cores": cores, "architecture": arch}}}},
 		{Key: "margo.org/resource/memory", Properties: map[string]interface{}{"available": round(memAvail)}},
 		{Key: "margo.org/resource/storage", Properties: map[string]interface{}{"available": round(storage)}},
+		// flightctl reports no peripherals: the required characteristic is reported empty
+		{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": []interface{}{}}},
 		{Key: "margo.org/interfaces", Properties: map[string]interface{}{"interfaces": ifs}},
-		{Key: "margo.org/services", Properties: map[string]interface{}{"otelCollector": otel}},
+		{Key: margo.CharServices, Properties: map[string]interface{}{"otelCollector": otel}},
 		// the flightctl agent installs Compose applications with podman
 		{Key: margo.DeploymentKeyCompose, Properties: map[string]interface{}{}},
 	}
@@ -180,7 +187,7 @@ func (g *Gateway) adaptDevice(clientID string, dev map[string]interface{}) {
 
 	// --- Profile ------------------------------------------------------------
 	for k, t := range g.Store.S.Targets { // no child workload targets without a Margo client
-		if t.ClientID == clientID && t.DeviceID != clientID {
+		if t.ClientID == clientID && t.WorkloadTargetID != clientID {
 			delete(g.Store.S.Targets, k)
 			changed = true
 		}
@@ -207,7 +214,7 @@ func (g *Gateway) adaptDevice(clientID string, dev map[string]interface{}) {
 		}
 		if t == nil || string(oj) != string(nj) {
 			if t == nil {
-				t = &TargetRecord{ClientID: clientID, DeviceID: clientID, CreatedAt: now}
+				t = &TargetRecord{ClientID: clientID, WorkloadTargetID: clientID, CreatedAt: now}
 				g.Store.S.Targets[k] = t
 			}
 			t.Profile = margo.Profile{Characteristics: chars}
@@ -225,7 +232,7 @@ func (g *Gateway) adaptDevice(clientID string, dev map[string]interface{}) {
 		if d.ClientID != clientID || d.Phase == "deleted" || d.Doc == nil {
 			continue
 		}
-		s := margo.DeploymentStatusManifest{DeploymentID: d.ID, DeviceID: d.DeviceID, AdoptedManifestVersion: d.Southbound.ManifestVersion}
+		s := margo.DeploymentStatusManifest{DeploymentID: d.ID, WorkloadTargetID: d.WorkloadTargetID, AdoptedManifestVersion: d.Southbound.ManifestVersion}
 		if d.Phase == "deleting" {
 			// removal is signalled by absence from the current manifest
 			s.AdoptedManifestVersion = cl.ManifestVersion

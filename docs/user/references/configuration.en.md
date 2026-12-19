@@ -113,7 +113,7 @@ The table below lists the keys and the values the Gateway generates.
 | Key | Generated value | Meaning |
 |---|---|---|
 | `clientId` | `edge-01`, etc. (empty in the shared zero-touch onboarding image) | ID of the management client. If empty, it is derived from the SPIFFE ID of the identity certificate the client receives |
-| `deviceId` | Same as `clientId` | The device's own workloadTargetId. If empty, it is set to `clientId` |
+| `workloadTargetId` | Same as `clientId` | The device's own workloadTargetId. If empty, it is set to `clientId` |
 | `role` | `device` / `gateway` | With `gateway`, the device acts as a see-thru gateway and handles child devices. The `role` from the extension endpoint overrides it |
 | `wfmUrl` | `https://192.168.150.2:443` | Workload Management API |
 | `discoveryUrl` | `https://192.168.150.1:9443/.well-known/margo` | Discovery document |
@@ -157,7 +157,7 @@ The table below lists the fields.
 | `children` | Array of `ChildTarget` | `sensor-a` and `sensor-b` if the role is `gateway` | Child devices of the see-thru gateway |
 | `gatewayHostsWorkloads` | Boolean | `false` | Whether the see-thru gateway itself also accepts workloads |
 
-`pollingIntervalSeconds`, `pollingWindows`, and `downtime` correspond to [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) in the specification. They let a device announce in advance that it will be unable to talk to the management server for a while, such as during a factory's overnight shutdown. For the idea behind child devices, see [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) in the specification.
+`pollingIntervalSeconds`, `pollingWindows`, and `downtime` correspond to [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) in the specification. They let a device announce in advance that it will be unable to talk to the management server for a while, such as during a factory's overnight shutdown. For the idea behind child devices, see [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) in the specification.
 
 `ChildTarget` has the fields `id`, `vendor`, `model`, `serial`, `cores`, `memoryGiB`, `storageGiB`, `peripherals`, and `reachable`. There are two default child devices. `sensor-a` is model NS-IO-200 with 2 cores, 2 GiB of memory, 16 GiB of storage, and a camera as a peripheral. `sensor-b` is model NS-IO-100 with 1 core, 1 GiB of memory, 8 GiB of storage, and no peripherals.
 

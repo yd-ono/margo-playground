@@ -56,9 +56,9 @@ Gateway がこの仮想デバイス用の身元証明書を持ち、実際のワ
 |---|---|---|---|
 | 1. プロファイル | プロファイルを報告 | 初回は 201、2 回目は 200（置き換え） | [Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes) |
 | | キーの重複（422） | 意味の誤りは 422 と `errors[]` | [semantic-error](https://docs.margo.org/specification/problem-types/#semantic-error) |
-| | ゲートウェイより先に配下の機器を報告（404） | 親が先。404 `gateway-not-found` | [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| | ゲートウェイより先に配下の機器を報告（404） | 配下の機器の ID は URL で `/` を `%2F` にして送る。親が先。404 `gateway-not-found` | [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)、[See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
 | | 独自の用語の対応付けを登録 | Profile mapping（仕様では意図のみ） | [Profile Mapping](https://docs.margo.org/specification/margo-management-interface/profile-mapping/) |
-| | プロファイルを削除 | 204、もう一度送ると 404 `device-not-found` | [device-not-found](https://docs.margo.org/specification/problem-types/#device-not-found) |
+| | プロファイルを削除 | 204、もう一度送ると 404 `workload-target-not-found` | [workload-target-not-found](https://docs.margo.org/specification/problem-types/#workload-target-not-found) |
 | 2. 指示の受け取り | 指示書一覧（State Manifest）を取得 | `manifestVersion`、ETag、`Cache-Control: private` | [Endpoints: State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
 | | 変更があるときだけ取得（304） | `If-None-Match` に ETag を付けると 304 | [State Manifest Endpoint](https://docs.margo.org/specification/margo-management-interface/desired-state/#state-manifest-endpoint) |
 | | 受け取れない形式を指定（406） | 対応しない `Accept` には 406 | [Request Headers](https://docs.margo.org/specification/margo-management-interface/desired-state/#request-headers) |
@@ -66,7 +66,7 @@ Gateway がこの仮想デバイス用の身元証明書を持ち、実際のワ
 | | gzip で取得 | `Content-Encoding: gzip`、`Vary` | [Content-Addressable Endpoints](https://docs.margo.org/specification/margo-management-interface/desired-state/#content-addressable-endpoints) |
 | | まとめて取得（tar.gz バンドル） | 参照している YAML がちょうど入っていること | [Endpoints: Deployment Bundle](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-deployment-bundle) |
 | | 存在しないダイジェスト（404） | 404 `deployment-not-found` / `invalid-bundle` | [deployment-not-found](https://docs.margo.org/specification/problem-types/#deployment-not-found) |
-| 3. 状態の報告 | デプロイの状態を報告 | 初回 201、以後 200 | [Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
+| 3. 状態の報告 | デプロイの状態を報告 | 初回 201、以後 200。本文に `workloadTargetId`（どの配置先の報告か）が必ず入る | [Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
 | | 間違った状態を報告（422） | 列挙にない状態は 422 | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 | 4. 本人確認と許可 | クライアント証明書なし | TLS ハンドシェイクで拒否 | [Identity and Authentication](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#identity-and-authentication) |
 | | 他の管理サーバー用の証明書 | この管理サーバーの名前空間外の身元証明書は拒否 | [管理サーバーによる識別](https://docs.margo.org/specification/identity/wfm-identity-profile/#recognition-by-the-wfm) |

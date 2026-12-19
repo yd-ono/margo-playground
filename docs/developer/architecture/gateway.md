@@ -104,6 +104,10 @@ flowchart LR
 
 デプロイの YAML とバンドルは、`state.json` ではなく `/data/blobs` にダイジェスト名で保存します（`blobCache`）。
 
+古い版の Playground が保存した状態も、そのまま読み込めます。Preview Release 4 より前は、配置先を `deviceId` という名前で保存していました。`OpenStore` は読み込むときにこの名前を `workloadTargetId` に直します（`margo.UpgradeStoredJSON`）。起動時には `rerenderLegacyDeployments` が、古い名前で書かれた指示書の YAML を作り直します。YAML のダイジェストが変わるので、指示書一覧のバージョンが上がり、デバイスは作り直した指示書を受け取ります。これは保存したファイルだけの手当てで、API は古い名前を受け付けません。
+
+カタログでは、同じバージョンのパッケージが公開し直されることがあります。`RegisterPackage` は、バージョンのマニフェストのダイジェストが変わったことに気付くと、そのバージョンから作ったデプロイの指示書を新しいアプリケーション記述で作り直します。
+
 ## ワークロード管理 API の要求の流れ
 
 ワークロード管理 API への要求は、4 つの関門を順に通ります。下の図は、その順序と、それぞれで落ちたときの応答を描いたものです。
@@ -121,6 +125,8 @@ flowchart TD
     E -- "いいえ" --> F["ハンドラー<br/>Profile・State Manifest・YAML・<br/>バンドル・Deployment Status"]
     F --> G["Store を更新<br/>イベントを記録"]
 ```
+
+Profile と Profile mapping のパスにある `{workloadTargetId}` は、URL の 1 つの区切りです。配下の機器の ID は `gw-01%2Fsensor-a` のように `/` を `%2F` にして届くので、`targetSegment` がデコードしてからハンドラーに渡します（仕様の [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)）。`/` がそのまま残っているパスは、どのエンドポイントにも当たらないものとして `404` にします。問題詳細の `instance` と通信モニターには、届いたとおりのパス（`%2F` のまま）を記録します。
 
 ハンドラーにたどり着いた時点で、呼び出し元が誰かはもう確定しています。そのため、ハンドラーの中で要求の中身から呼び出し元を判断する必要はありません。各関門の詳しい中身は、次の「認証と認可」で説明します。
 
@@ -205,7 +211,7 @@ flowchart LR
 
 すべてのデプロイがそのまま flightctl に渡るわけではありません。次の場合は、止めるか扱いを変えます。
 
-see-thru ゲートウェイの子（`deviceId` に `/` を含む）宛てのデプロイは、`child workload targets need a see-thru gateway WFM client (standalone mode)` というエラーにします。子に配るには、ゲートウェイ機器の上で管理クライアントが動いている必要があるからです。
+see-thru ゲートウェイの子（`workloadTargetId` に `/` を含む）宛てのデプロイは、`child workload targets need a see-thru gateway WFM client (standalone mode)` というエラーにします。子に配るには、ゲートウェイ機器の上で管理クライアントが動いている必要があるからです。
 
 配置制約を満たさないのに強制したデプロイ（`Placement.Eligible` が偽）は、flightctl に渡さずに止めます（`withheld: the placement constraints are not satisfied by ...`）。アダプターがデバイスの管理クライアントとして配置を評価し、断った、という扱いです。
 
@@ -247,13 +253,13 @@ sequenceDiagram
 
 ### Profile を作る
 
-`adapterProfile` は、flightctl のデバイスの `status.systemInfo` から、Margo のデバイスの特性（Profile、[仕様](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics)）を作ります。
+`adapterProfile` は、flightctl のデバイスの `status.systemInfo` から、Margo のデバイスの特性（Profile、[Compose](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md) と [Helm](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md) のデプロイ技術の仕様）を作ります。
 
-銘板の情報 `margo.org/nameplate` には、`biosVendor`（なければ `Unknown`）、`productName`、`productSerial` を入れます。`productSerial` がなければ `productUuid` を、それもなければデバイス名を使います。
+銘板の情報 `x-margo-demo/nameplate`（この Playground 独自の特性）には、`biosVendor`（なければ `Unknown`）、`productName`、`productSerial` を入れます。`productSerial` がなければ `productUuid` を、それもなければデバイス名を使います。
 
 CPU の `margo.org/resource/cpu` は、`cpuCores` と `cpuProcessors` の大きい方と、`architecture` から作ります。アーキテクチャは `x86_64` を `amd64` に、`aarch64` を `arm64` に読み替えます。メモリの `margo.org/resource/memory` は `customInfo.margoMemoryAvailableGiB` を使い、なければ `memoryTotalKb` から作ります。ストレージの `margo.org/resource/storage` は `customInfo.margoStorageAvailableGiB` です。
 
-残りは有無の判定です。`netInterfaceDefault` があれば、`margo.org/interfaces` に `ethernet` を 1 つ入れます。flightctl のアプリ `margo-otel-collector` が `Running` なら、`margo.org/services` を `otelCollector: true` にします。デプロイ方式は、Compose には常に対応し、ラベル `margo.org/k8s=true` があれば Helm にも対応します。
+残りは有無の判定です。`netInterfaceDefault` があれば、`margo.org/interfaces` に `ethernet` を 1 つ入れます。周辺機器の `margo.org/peripherals` は、flightctl からは分からないので空の一覧にします。flightctl のアプリ `margo-otel-collector` が `Running` なら、独自の特性 `x-margo-demo/services` を `otelCollector: true` にします。デプロイ方式は、Compose には常に対応し、ラベル `margo.org/k8s=true` があれば Helm にも対応します。
 
 ホストの情報（`hostname`、`kernel`、`distroName`、`distroVersion`、`netIpDefault`、`agentVersion` など）は、Profile の拡張 `x-margo-demo-extensions.host` に入れます。`agent` は `flightctl-agent (via Margo Gateway adapter)`、`mode` は `flightctl` です。
 

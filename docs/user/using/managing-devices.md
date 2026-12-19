@@ -46,7 +46,16 @@ standalone モードの基本の方法です。「デバイスを登録」でク
 
 flightctl モードは、既存のソフトウェア（flightctl）を Margo 仕様に準拠させる構成です。デバイスには flightctl エージェントだけがあり、Margo 管理クライアントはありません。
 
-そのため、デバイスを加える入口も flightctl の登録申請です。「登録申請」に表示された申請を、クライアント ID を指定して「承認」します。役割は常に device です。人の操作を省きたいときは、「管理サーバーの設定」の「登録申請の自動承認」も選べます。
+そのため、デバイスを加える入口も flightctl の登録申請です。「承認待ちの登録申請」に表示された申請を、クライアント ID を指定して「承認」します。役割は常に device です。人の操作を省きたいときは、「管理サーバーの設定」の「登録申請の自動承認」も選べます。
+
+申請が届くと、「デバイス」画面の上部に次のように表示されます。
+
+![承認待ちの登録申請の一覧。届いた申請、クライアント ID、承認、拒否に番号を付けている](../../images/screens/ja/flightctl-enrollment.png)
+
+- ① 届いた登録申請です。flightctl のデバイス名、届いてからの時間、申請に付いたラベル、OS と CPU が表示されます。
+- ② クライアント ID です。Margo の中でこのデバイスを表す名前になります。
+- ③ 「承認」を押すと、デバイスが管理対象に加わり、しばらくすると Profile が作られます。
+- ④ 「拒否」を押すと、申請を断ります。
 
 このモードでは受け入れリストを使わず、Margo の証明書も発行しません。デバイスの身元は、登録時に flightctl が発行する証明書が担います。そのため、デバイスの詳細に出る ID も SPIFFE ID ではなく flightctl のデバイス名です。構築の手順は [flightctl モードで構築する](../installing/installing-flightctl-mode.md) を参照してください。
 
@@ -92,7 +101,7 @@ API では `PUT /wfm/v1/clients/{id}/labels` を使い、本文にラベルの�
 
 ここでは、よく見るタブから順に説明します。
 
-「プロファイル（能力）」タブには、デバイスが報告した Profile が出ます。nameplate、CPU、メモリ、ストレージ、インタフェース、サービス、使えるデプロイ方式（`margo.org/deployment/compose`・`helm`）などです。項目の意味は仕様の [Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics) で決まっています。flightctl モードでは、アダプターが作った Profile が出ます（[下の節](#flightctl-モードの-profile)）。
+「プロファイル（能力）」タブには、デバイスが報告した Profile が出ます。使えるデプロイ方式（`margo.org/deployment/compose`・`helm`）、CPU、メモリ、ストレージ、周辺機器、インタフェースなどです。これらの項目は、本体の仕様ではなく、デプロイ技術ごとの仕様が決めています（[Compose Profile Characteristics](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md)、[Helm Profile Characteristics](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md)）。銘板（`x-margo-demo/nameplate`）とサービス（`x-margo-demo/services`）は、この Playground が独自に足している項目です。仕様は、アプリの配置先を Workload Target と呼びます。この画面の「デバイス」と「配下の機器」が、それぞれ 1 つの Workload Target です。flightctl モードでは、アダプターが作った Profile が出ます（[下の節](#flightctl-モードの-profile)）。
 
 「デプロイ」タブは、このデバイスへのデプロイの一覧です。開くとデプロイの詳細に移ります。
 
@@ -113,7 +122,7 @@ flightctl モードのデバイスには、これらの代わりに「flightctl�
 
 ## 確認の間隔と停止時間を設定する
 
-工場の機器には、生産中は邪魔をされたくない時間帯や、計画停止の時間があります。仕様の [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) は、こうした事情に合わせて、デバイスが管理サーバーに問い合わせる頻度と時間帯を決められるようにしています。
+工場の機器には、生産中は邪魔をされたくない時間帯や、計画停止の時間があります。仕様の [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) は、こうした事情に合わせて、デバイスが管理サーバーに問い合わせる頻度と時間帯を決められるようにしています。
 
 設定できるのは次の 3 つです。
 
@@ -152,7 +161,7 @@ flowchart LR
   gw --> b["gw-01/sensor-b"]
 ```
 
-管理サーバーから見えるのは gw-01 だけですが、配下の機器もそれぞれ Profile を持ちます。ゲートウェイは自分の Profile を先に報告し、続けて子の Profile を報告します（[How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles)）。
+管理サーバーから見えるのは gw-01 だけですが、配下の機器もそれぞれ Profile を持ちます。ゲートウェイは自分の Profile を先に報告し、続けて子の Profile を報告します。子の ID は `gw-01/sensor-a` のように親と子を `/` でつないだもので、URL では `/` を `%2F` に置き換えて送ります（[How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles)）。
 
 子は「配下の機器」タブの「配下の機器を追加」で足します。子ごとに ID、メーカー、型番、シリアル番号、「周辺機器（JSON 配列）」、「追加の通信インタフェース」、到達できるかどうかを設定できます。
 
@@ -160,7 +169,7 @@ flowchart LR
 
 - ① 配下の機器のカードです。カードごとに能力と周辺機器が表示され、「到達可能」のスイッチと「削除」があります。右端の「配下の機器を追加」で子を足します。
 
-「到達可能」をオフにすると、子は「到達不能（102）」になります。その子へのデプロイは、予約コード 102（配下の機器と通信できない）で失敗します。子を消すと、ゲートウェイがその子の Profile を削除します（`DELETE /api/v1/profile/gw-01/<子>`）。
+「到達可能」をオフにすると、子は「到達不能（102）」になります。その子へのデプロイは、予約コード 102（配下の機器と通信できない）で失敗します。子を消すと、ゲートウェイがその子の Profile を削除します（`DELETE /api/v1/profile/gw-01%2F<子>`。URL では、ID の区切りの `/` を `%2F` にします）。
 
 この機能は standalone モードだけで使えます。see-thru gateway には Margo 管理クライアントが要るためです。
 
@@ -196,7 +205,7 @@ sequenceDiagram
   autonumber
   participant C as 管理クライアント（デバイス）
   participant W as 管理サーバー
-  C->>W: PUT /api/v1/profile/{deviceId}（能力の報告）
+  C->>W: PUT /api/v1/profile/{workloadTargetId}（能力の報告）
   W-->>C: 201（初回）/ 200（置き換え）
   loop 確認の間隔ごと（停止時間中は一切通信しない）
     C->>W: GET /api/v1/x-margo-demo-extensions/client-config（ETag）
@@ -215,18 +224,19 @@ sequenceDiagram
 
 ### flightctl モードの Profile
 
-flightctl モードのデバイスには管理クライアントがないので、Profile を報告する人がいません。そこで、Gateway の flightctl アダプターが 10 秒ごとに flightctl のデバイス情報（`status.systemInfo`）を読み、Profile を作ります。形式は `PUT /api/v1/profile/{deviceId}` で報告されるものと同じで、配置の判定もこの内容で行います。
+flightctl モードのデバイスには管理クライアントがないので、Profile を報告する人がいません。そこで、Gateway の flightctl アダプターが 10 秒ごとに flightctl のデバイス情報（`status.systemInfo`）を読み、Profile を作ります。形式は `PUT /api/v1/profile/{workloadTargetId}` で報告されるものと同じで、配置の判定もこの内容で行います。
 
 次の表は、Profile の各項目を flightctl のどの情報から作るかの対応です。配置条件がうまく合わないときに引いてください。
 
 | Profile の項目 | 元にする flightctl の情報 |
 |---|---|
-| nameplate | `biosVendor`、`productName`、`productSerial`（なければ `productUuid`） |
+| 銘板（`x-margo-demo/nameplate`、独自の項目） | `biosVendor`、`productName`、`productSerial`（なければ `productUuid`） |
 | CPU | `architecture`、`cpuCores` と `cpuProcessors` の大きい方 |
 | メモリ | デバイス所有者の追加情報 `margoMemoryAvailableGiB`（なければ `memoryTotalKb`） |
 | ストレージ | デバイス所有者の追加情報 `margoStorageAvailableGiB` |
+| 周辺機器 | flightctl からは分からないので、空の一覧を報告します |
 | インタフェース | `netInterfaceDefault` |
-| サービス（`otelCollector`） | flightctl アプリ `margo-otel-collector` が Running かどうか |
+| サービス（`x-margo-demo/services` の `otelCollector`、独自の項目） | flightctl アプリ `margo-otel-collector` が Running かどうか |
 | デプロイ方式 | Compose は常に対応。ラベル `margo.org/k8s=true` のデバイスは Helm にも対応 |
 
 ホスト名、カーネル、OS、アドレス、エージェントのバージョンは、Profile の拡張 `x-margo-demo-extensions.host` に入れます。エージェント名は `flightctl-agent (via Margo Gateway adapter)` です。追加情報を報告させるエージェントの設定は、[flightctl モードで構築する](../installing/installing-flightctl-mode.md#flightctl-エージェントの設定デバイス所有者) を参照してください。

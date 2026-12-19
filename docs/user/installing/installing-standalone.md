@@ -43,7 +43,7 @@ flowchart LR
 どちらも systemd の Quadlet ユニット（`margo-wfm-client.container`、`margo-otel-collector.container`）として動きます。
 
 アプリをインストールするのは、管理クライアント自身です。
-クライアントは指示書（ApplicationDeployment）の部品を宣言順にインストールします。Compose Archive には `podman-compose` を、Helm chart には `helm upgrade --install` を使い、`wait` と `timeout` を守ります（[Reconciliation and wait Semantics for Compose](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose)、[Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/)）。
+クライアントは指示書（ApplicationDeployment）の部品を宣言順にインストールします。Compose Archive には `podman-compose` を、Helm chart には `helm upgrade --install` を使い、`wait` と `timeout` を守ります（[Application Description Property Handling（Compose）](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling)、[Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)）。
 
 確認の間隔や停止時間のように、仕様の文書では運べない設定もあります。
 これらは、ワークロード管理 API と同じ相互 TLS の上でベンダー拡張 `GET /api/v1/x-margo-demo-extensions/client-config` を使って配ります。
@@ -143,7 +143,7 @@ ssh -i .state/vms/id_ed25519 margo@192.168.150.11 systemctl is-active margo-wfm-
 
 2 つ目のコマンドで、`active` が 2 行表示されれば正常です。
 
-さらに確かめたいときは、UI の「仕様準拠テスト」で「テストを実行」を押します。43 項目がすべて合格すれば、Gateway が仕様どおりに応答しています。
+さらに確かめたいときは、UI の「仕様準拠テスト」で「テストを実行」を押します。45 項目がすべて合格すれば、Gateway が仕様どおりに応答しています。
 
 ## 一部だけ作り直す
 

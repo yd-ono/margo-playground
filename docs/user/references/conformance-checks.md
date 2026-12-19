@@ -2,13 +2,13 @@
 
 # 適合性チェックリファレンス
 
-Gateway には、43 件の適合性チェックが組み込まれています。チェックは本物の相互 TLS 接続で、ワークロード管理 API（Workload Management API）と証明書発行サービス（Margo Identity Service）を呼び、Margo 仕様どおりに応答するかを確かめます。この章では、チェックの実行方法と、1 件ずつの内容を説明します。
+Gateway には、45 件の適合性チェックが組み込まれています。チェックは本物の相互 TLS 接続で、ワークロード管理 API（Workload Management API）と証明書発行サービス（Margo Identity Service）を呼び、Margo 仕様どおりに応答するかを確かめます。この章では、チェックの実行方法と、1 件ずつの内容を説明します。
 
 チェックの結果を読み解きたい人や、自分のクライアントが仕様のどこに当たるかを知りたい人に向けた章です。実装は `src/internal/gateway/conformance.go`（`RunConformance`）にあります。
 
 チェックの対象は、Margo 仕様が決めているインタフェースだけです。ゼロタッチ登録やフリートのような独自拡張と管理サーバー（Workload Fleet Manager）の機能は、対象外です。また、どちらのモードでも同じチェックが動きます。flightctl モードでも、ワークロード管理 API と証明書発行サービスは standalone と同じように動いているからです。
 
-43 件は 7 つの分野に分かれます。内訳は、識別情報と TLS が 7 件、プロファイルが 10 件、望ましい状態が 11 件、デプロイ状態が 6 件、再試行の約束が 2 件、トラストバンドルとディスカバリが 2 件、証明書の取得が 5 件です。
+45 件は 7 つの分野に分かれます。内訳は、識別情報と TLS が 7 件、プロファイルが 10 件、望ましい状態が 12 件、デプロイ状態が 7 件、再試行の約束が 2 件、トラストバンドルとディスカバリが 2 件、証明書の取得が 5 件です。
 
 ## 実行方法
 
@@ -22,8 +22,8 @@ curl -X POST http://127.0.0.1:8480/wfm/v1/conformance/run
 
 ```json
 {
-  "passed": 43,
-  "total": 43,
+  "passed": 45,
+  "total": 45,
   "at": "2026-12-11T09:30:00Z",
   "results": [
     {"id": "tls-1", "area": "Identity & TLS", "title": "...", "spec": "...", "passed": true, "detail": "...", "exchange": ["..."]}
@@ -98,9 +98,9 @@ sequenceDiagram
 | `prof-4` | 特性キーの重複は意味上の誤り（`422`、`errors[]` 付き） | [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes)、[semantic-error](https://docs.margo.org/specification/problem-types/#semantic-error) |
 | `prof-5` | 未知の仕様拡張は無視され、取り込みを失敗させない | [Specification Extensions](https://docs.margo.org/specification/extensibility/specification-extensions/)、[Profiles の Specification Extensions](https://docs.margo.org/specification/margo-management-interface/profiles/#specification-extensions) |
 | `prof-6` | 親が登録されていない子プロファイルは `404 gateway-not-found` になる | [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
-| `prof-7` | see-thru gateway: 親を先に、続いて子 `gw/child` を登録できる（`201`） | [How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles) |
+| `prof-7` | see-thru gateway: 親を先に、続いて子を `gw%2Fchild` の形で送ると登録でき（`201`）、デコードした `gw/child` として記録される | [Profiles の Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)、[How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles) |
 | `prof-8` | workloadTargetId に使えない文字があると拒否される | [Profiles の Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) |
-| `prof-9` | 子プロファイルの `DELETE` は `204`、存在しないデプロイ先は `404 device-not-found` | [Profiles の Response Codes](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes) |
+| `prof-9` | 子プロファイルの `DELETE`（`gw%2Fchild`）は `204`、存在しないデプロイ先は `404 workload-target-not-found` | [Profiles の Response Codes](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes)、[workload-target-not-found](https://docs.margo.org/specification/problem-types/#workload-target-not-found) |
 | `map-1` | プロファイルマッピングの `PUT` / `DELETE`（参考情報） | [Profile Mapping](https://docs.margo.org/specification/margo-management-interface/profile-mapping/#route-and-http-methods) |
 
 ### 望ましい状態（Desired state）
@@ -116,6 +116,7 @@ sequenceDiagram
 | `ds-5` | 対応していない `Accept` には `406 server-cannot-generate-response` | [Request Headers](https://docs.margo.org/specification/margo-management-interface/desired-state/#request-headers) |
 | `ds-6` | デプロイを追加すると、より大きい `manifestVersion` と、バンドル・デプロイへの参照が公開される | [Response Body Attributes](https://docs.margo.org/specification/margo-management-interface/desired-state/#response-body-attributes) |
 | `ds-7` | 個別 YAML: 本文の digest が URL の digest と一致し、`ETag` と不変のキャッシュ指定がある | [Individual Deployment YAML](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-individual-deployment-yaml) |
+| `ds-12` | 指示書（ApplicationDeployment）は、配置先を `metadata.workloadTargetId` に持つ。値は Profile を報告したルートの値（デコード後）と同じ | [Metadata Attributes](https://docs.margo.org/specification/margo-management-interface/desired-state/#metadata-attributes)、[Profiles の Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) |
 | `ds-8` | 未知の digest には `404 deployment-not-found` | [deployment-not-found](https://docs.margo.org/specification/problem-types/#deployment-not-found) |
 | `ds-9` | バンドル: 参照された YAML をちょうど含む gzip tar で、digest が一致する | [Deployment Bundle](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-deployment-bundle) |
 | `ds-10` | 未知のバンドル digest には `404 invalid-bundle` | [invalid-bundle](https://docs.margo.org/specification/problem-types/#invalid-bundle) |
@@ -132,6 +133,7 @@ sequenceDiagram
 | `st-3` | 不正な状態値は意味上の誤り（`422`） | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 | `st-4` | 壊れたボディは `400 invalid-request` | [Response Codes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
 | `st-5` | 公開済みの番号を超える `adoptedManifestVersion` は拒否される（`422`） | [Adopted Manifest Version](https://docs.margo.org/specification/margo-management-interface/deployment-status/#adopted-manifest-version) |
+| `st-7` | 状態報告には `workloadTargetId` が必須（なければ `422`） | [Request Body Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes) |
 | `st-6` | 全体の状態は、最も重いコンポーネントの状態を反映する | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 
 ### 再試行の約束（Retry semantics）

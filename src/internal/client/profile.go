@@ -125,21 +125,26 @@ func (c *Client) hostCharacteristics() []margo.Characteristic {
 		serial = c.cfg.ClientID
 	}
 	chars := []margo.Characteristic{
-		{Key: "margo.org/nameplate", Properties: map[string]interface{}{"vendor": vendor, "modelNumber": model, "serialNumber": serial}},
+		{Key: margo.CharNameplate, Properties: map[string]interface{}{"vendor": vendor, "modelNumber": model, "serialNumber": serial}},
 		{Key: "margo.org/resource/cpu", Properties: map[string]interface{}{"cpus": []interface{}{map[string]interface{}{"cores": runtime.NumCPU(), "architecture": arch()}}}},
 		{Key: "margo.org/resource/memory", Properties: map[string]interface{}{"available": memGiB()}},
 		{Key: "margo.org/resource/storage", Properties: map[string]interface{}{"available": storageGiB(c.cfg.StateDir)}},
 	}
-	if len(c.cfg.Settings.DeclaredPeripherals) > 0 {
-		var ps []interface{}
-		for _, p := range c.cfg.Settings.DeclaredPeripherals {
-			ps = append(ps, p)
-		}
-		chars = append(chars, margo.Characteristic{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": ps}})
+	// The Compose and Helm deployment technology specifications require CPUs,
+	// memory, storage, peripherals and interfaces of every target that supports
+	// them: peripherals is reported even when there are none.
+	ps := []interface{}{}
+	for _, p := range c.cfg.Settings.DeclaredPeripherals {
+		ps = append(ps, p)
+	}
+	ifs := interfaces(c.cfg.Settings.DeclaredInterfaces)
+	if ifs == nil {
+		ifs = []map[string]interface{}{}
 	}
 	chars = append(chars,
-		margo.Characteristic{Key: "margo.org/interfaces", Properties: map[string]interface{}{"interfaces": interfaces(c.cfg.Settings.DeclaredInterfaces)}},
-		margo.Characteristic{Key: "margo.org/services", Properties: map[string]interface{}{"otelCollector": otelPresent(c.cfg.OTLPEndpoint)}})
+		margo.Characteristic{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": ps}},
+		margo.Characteristic{Key: "margo.org/interfaces", Properties: map[string]interface{}{"interfaces": ifs}},
+		margo.Characteristic{Key: margo.CharServices, Properties: map[string]interface{}{"otelCollector": otelPresent(c.cfg.OTLPEndpoint)}})
 	if c.rt.PodmanAvailable() {
 		chars = append(chars, margo.Characteristic{Key: margo.DeploymentKeyCompose, Properties: map[string]interface{}{}})
 	}
@@ -151,21 +156,19 @@ func (c *Client) hostCharacteristics() []margo.Characteristic {
 
 func childCharacteristics(ch ChildTarget) []margo.Characteristic {
 	chars := []margo.Characteristic{
-		{Key: "margo.org/nameplate", Properties: map[string]interface{}{"vendor": ch.Vendor, "modelNumber": ch.Model, "serialNumber": ch.Serial}},
+		{Key: margo.CharNameplate, Properties: map[string]interface{}{"vendor": ch.Vendor, "modelNumber": ch.Model, "serialNumber": ch.Serial}},
 		{Key: "margo.org/resource/cpu", Properties: map[string]interface{}{"cpus": []interface{}{map[string]interface{}{"cores": ch.Cores, "architecture": arch()}}}},
 		{Key: "margo.org/resource/memory", Properties: map[string]interface{}{"available": ch.MemoryGiB}},
 		{Key: "margo.org/resource/storage", Properties: map[string]interface{}{"available": ch.StorageGiB}},
 		{Key: "margo.org/interfaces", Properties: map[string]interface{}{"interfaces": []interface{}{map[string]interface{}{"type": "ethernet"}}}},
-		{Key: "margo.org/services", Properties: map[string]interface{}{"otelCollector": true}},
+		{Key: margo.CharServices, Properties: map[string]interface{}{"otelCollector": true}},
 		{Key: margo.DeploymentKeyCompose, Properties: map[string]interface{}{}},
 	}
-	if len(ch.Peripherals) > 0 {
-		var ps []interface{}
-		for _, p := range ch.Peripherals {
-			ps = append(ps, p)
-		}
-		chars = append(chars, margo.Characteristic{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": ps}})
+	ps := []interface{}{}
+	for _, p := range ch.Peripherals {
+		ps = append(ps, p)
 	}
+	chars = append(chars, margo.Characteristic{Key: "margo.org/peripherals", Properties: map[string]interface{}{"peripherals": ps}})
 	return chars
 }
 
@@ -173,15 +176,15 @@ func childCharacteristics(ch ChildTarget) []margo.Characteristic {
 // (gateway first, then its children).
 func (c *Client) profiles() ([]string, map[string][]margo.Characteristic) {
 	out := map[string][]margo.Characteristic{}
-	order := []string{c.cfg.DeviceID}
+	order := []string{c.cfg.WorkloadTargetID}
 	if c.cfg.Role == "gateway" && !c.cfg.Settings.GatewayHostsWorkloads {
-		out[c.cfg.DeviceID] = []margo.Characteristic{} // see-thru gateway not hosting workloads
+		out[c.cfg.WorkloadTargetID] = []margo.Characteristic{} // see-thru gateway not hosting workloads
 	} else {
-		out[c.cfg.DeviceID] = c.hostCharacteristics()
+		out[c.cfg.WorkloadTargetID] = c.hostCharacteristics()
 	}
 	if c.cfg.Role == "gateway" {
 		for _, ch := range c.cfg.Settings.Children {
-			id := c.cfg.DeviceID + "/" + ch.ID
+			id := c.cfg.WorkloadTargetID + "/" + ch.ID
 			order = append(order, id)
 			out[id] = childCharacteristics(ch)
 		}
@@ -219,12 +222,12 @@ func (c *Client) reportProfiles() error {
 	order, profs := c.profiles()
 	for _, id := range order {
 		doc := map[string]interface{}{"characteristics": profs[id]}
-		if id == c.cfg.DeviceID {
+		if id == c.cfg.WorkloadTargetID {
 			// vendor extension (specification-extensions): host facts for the WFM UI
 			doc["x-margo-demo-extensions"] = map[string]interface{}{"host": c.hostExtension()}
 		}
 		body, _ := json.Marshal(doc)
-		resp, _, err := c.call("PUT", "/api/v1/profile/"+id, body, nil)
+		resp, _, err := c.call("PUT", "/api/v1/profile/"+margo.TargetRouteParam(id), body, nil)
 		if err != nil {
 			return err
 		}
@@ -237,7 +240,7 @@ func (c *Client) reportProfiles() error {
 	}
 	for id := range c.state.ProfileHash {
 		if _, ok := profs[id]; !ok {
-			if _, _, err := c.call("DELETE", "/api/v1/profile/"+id, nil, nil); err == nil {
+			if _, _, err := c.call("DELETE", "/api/v1/profile/"+margo.TargetRouteParam(id), nil, nil); err == nil {
 				c.logf("profile deleted for %s", id)
 			}
 			delete(c.state.ProfileHash, id)

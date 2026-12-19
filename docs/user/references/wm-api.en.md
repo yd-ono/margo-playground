@@ -6,7 +6,7 @@ This document is the reference for the APIs exchanged between devices and the ma
 
 The first is Margo's Workload Management API. Devices use it to report their capabilities, receive the ApplicationDeployments addressed to them, and send back the results. The second is the certificate issuing service (Margo Identity Service), which handles discovery, the trust bundle, and enrollment for identity certificates (SPIFFE Verifiable Identity Document). A device establishes its identity with the certificate issuing service before it starts using the Workload Management API. At the end, this document also describes the shape of `x-margo-demo-extensions`, a vendor extension specific to this demo.
 
-The implementation conforms to [Workload Management API 1.0.0-rc.3](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3/) and [Trust Bundle API 1.0.0-rc.3](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3/).
+The implementation conforms to [Workload Management API 1.0.0-rc.4](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4/) and [Trust Bundle API 1.0.0-rc.4](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4/).
 
 In standalone mode, the callers of these APIs are the Margo management client on each device and the device simulator. In either mode, you can also call them from the API playground, the conformance checks, and external clients.
 
@@ -166,7 +166,11 @@ The Workload Management API has four kinds of endpoints: Profile, ApplicationDep
 
 Paths not in the table return `404` (`about:blank`, "no such endpoint"), and disallowed methods return `405`.
 
-`workloadTargetId` is either the device's own ID (for example, `edge-01`) or a see-thru gateway's child device `<parent>/<child>` (for example, `gw-01/sensor-a`). A see-thru gateway is a device that reports the Profile on behalf of child devices that cannot talk to the management server themselves (see [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) in the specification).
+`workloadTargetId` is the ID of a Workload Target, the place where an application runs. It is what this manual and the UI call a "device" or a "deployment target". The value is either the device's own ID (for example, `edge-01`) or a see-thru gateway's child device `<parent>/<child>` (for example, `gw-01/sensor-a`). A see-thru gateway is a device that reports the Profile on behalf of child devices that cannot talk to the management server themselves (see [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) in the specification).
+
+When a child device's ID goes into a URL, each `/` separator is percent-encoded as `%2F`. For example, the Profile of `gw-01/sensor-a` is reported with `PUT /api/v1/profile/gw-01%2Fsensor-a`. This way the whole ID forms a single path segment. The management server decodes the value and treats it as `gw-01/sensor-a` (see [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) in the specification). The `metadata.workloadTargetId` of an ApplicationDeployment and the `workloadTargetId` of a status report carry the decoded value as it is.
+
+A request that sends `/` without encoding it as `%2F` (`/api/v1/profile/gw-01/sensor-a`) matches no endpoint in this demo and returns `404` (`about:blank`). The specification only obliges the client to encode; it does not define the response to an unencoded request. This `404` is this demo's interpretation.
 
 ### PUT /api/v1/profile/{workloadTargetId}
 
@@ -174,19 +178,19 @@ Reports the device capabilities (Profile). Sending again with the same ID replac
 
 A new deployment target returns `201 Created`; replacing an existing profile returns `200 OK`. If the ID contains disallowed characters, the JSON is malformed, or `characteristics` is missing, you get `400 invalid-request`. Semantic errors such as duplicate characteristic keys return `422 semantic-error`, with details in `errors[]`. If the ID is a child device's but the parent is not registered, you get `404 gateway-not-found`.
 
-The body requires `characteristics`, shaped as in [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes) in the specification. Specification extension keys (`x-<name>-extensions`) do not make ingestion fail even if their content is unknown; they are stored as-is. Their values must be objects, though. Any other unknown attribute is a validation error.
+The body requires `characteristics`, shaped as in [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes) in the specification. Which characteristics to report is defined not by the core specification but by each deployment technology specification ([Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry)). The Compose and Helm specifications both require CPUs, memory, storage, peripherals, and interfaces. Specification extension keys (`x-<name>-extensions`) do not make ingestion fail even if their content is unknown; they are stored as-is. Their values must be objects, though. Any other unknown attribute is a validation error.
 
-This demo's client puts its device's OS, kernel, host name, addresses, and so on in `x-margo-demo-extensions.host`. This is for display in the UI and is not used for placement decisions.
+This demo's client puts its device's OS, kernel, host name, addresses, and so on in `x-margo-demo-extensions.host`. This is for display in the UI and is not used for placement decisions. The characteristics `x-margo-demo/nameplate` (vendor, model number, serial number) and `x-margo-demo/services` (whether an OpenTelemetry collector is present) are also defined by this demo. The `margo.org/nameplate` and `margo.org/services` characteristics of the earlier specification no longer exist in Preview Release 4, so they now carry this demo's own names.
 
 ### DELETE /api/v1/profile/{workloadTargetId}
 
-Deletes a deployment target. For a see-thru gateway, its child devices are deleted too. On success you get `204`; if the target does not exist, you get `404 device-not-found`.
+Deletes a deployment target. For a see-thru gateway, its child devices are deleted too. On success you get `204`; if the target does not exist, you get `404 workload-target-not-found`.
 
 ### PUT / DELETE /api/v1/profile/mapping/{workloadTargetId}
 
-A profile mapping is informational data attached to a Profile. The body is a JSON object of "name → `{"key": ..., "property": "$..."}`", and `property` must be a JSONPath starting with `$`.
+A profile mapping is informational data attached to a Profile. In the specification this page only documents intent and is not an official part yet. A child device's ID is written with `/` as `%2F`, as for the Profile. The body is a JSON object of "name → `{"key": ..., "property": "$..."}`", and `property` must be a JSONPath starting with `$`.
 
-Creating returns `201`, replacing returns `200`, and deleting returns `204`. Malformed JSON or an invalid ID returns `400 invalid-request`. A missing or invalid `key` or `property` returns `422 semantic-error`. If there is no profile, or no mapping to delete, you get `404 device-not-found`.
+Creating returns `201`, replacing returns `200`, and deleting returns `204`. Malformed JSON or an invalid ID returns `400 invalid-request`. A missing or invalid `key` or `property` returns `422 semantic-error`. If there is no profile, or no mapping to delete, you get `404 workload-target-not-found`.
 
 ### GET /api/v1/deployments (State Manifest)
 
@@ -233,16 +237,18 @@ Reports deployment status (Deployment Status). The device sends it whenever the 
 ```json
 {
   "deploymentId": "<UUID>",
-  "deviceId": "edge-01",
+  "workloadTargetId": "edge-01",
   "adoptedManifestVersion": 7,
   "status": {"state": "installed"},
   "components": [{"name": "hello-web", "state": "installed"}]
 }
 ```
 
+`workloadTargetId` is required and names the Workload Target the report is about (see [Request Body Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes) in the specification). When a see-thru gateway reports for a child device, it writes the ID that joins parent and child with `/`, such as `gw-01/sensor-a`. For a deployment addressed to `gw-01/*`, it carries the ID of the child the gateway selected. If the gateway could not select any child, this demo puts the gateway's own ID there.
+
 The first report for a deployment returns `201 Created`; later reports return `200 OK`. Malformed JSON returns `400 invalid-request`.
 
-If the content is wrong, the API returns `422 semantic-error`. This covers an invalid state value, a `deploymentId` that differs from the path, or a deployment that does not belong to this client. The same applies if `adoptedManifestVersion` is greater than the latest published value. If `components` has extra or missing entries (unknown names or omissions), you also get `422`.
+If the content is wrong, the API returns `422 semantic-error`. This covers an invalid state value, a missing or malformed `workloadTargetId`, a `deploymentId` that differs from the path, or a deployment that does not belong to this client. The same applies if `adoptedManifestVersion` is greater than the latest published value. If `components` has extra or missing entries (unknown names or omissions), you also get `422`.
 
 For state values and error codes, see [Deployment statuses](deployment-statuses.en.md).
 
@@ -275,7 +281,7 @@ The table below lists the problem types used by the Workload Management API (see
 | [`invalid-request`](https://docs.margo.org/specification/problem-types/#invalid-request) | 400 | Invalid body or ID |
 | [`semantic-error`](https://docs.margo.org/specification/problem-types/#semantic-error) | 422 | Semantic error |
 | [`gateway-not-found`](https://docs.margo.org/specification/problem-types/#gateway-not-found) | 404 | The child device's parent is not registered |
-| [`device-not-found`](https://docs.margo.org/specification/problem-types/#device-not-found) | 404 | No such deployment target or mapping |
+| [`workload-target-not-found`](https://docs.margo.org/specification/problem-types/#workload-target-not-found) | 404 | No such deployment target or mapping |
 | [`server-cannot-generate-response`](https://docs.margo.org/specification/problem-types/#server-cannot-generate-response) | 406 | Cannot satisfy `Accept` |
 | [`deployment-not-found`](https://docs.margo.org/specification/problem-types/#deployment-not-found) | 404 | Individual YAML not found |
 | [`invalid-bundle`](https://docs.margo.org/specification/problem-types/#invalid-bundle) | 404 | Bundle not found |

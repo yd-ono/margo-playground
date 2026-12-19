@@ -136,8 +136,12 @@ if ! sudo podman container exists margo-flightctl-kv; then
 fi
 
 log "waiting for postgres"
+# The image first runs a temporary server (Unix socket only) for its setup scripts, stops it
+# and then starts the real one as the container's main process. Readiness is checked on that
+# one, over TCP, so that the database setup below does not start during the restart.
 for i in $(seq 1 90); do
-  sudo podman exec margo-flightctl-db pg_isready -U postgres >/dev/null 2>&1 && \
+  [ "$(sudo podman exec margo-flightctl-db cat /proc/1/comm 2>/dev/null)" = postgres ] && \
+  sudo podman exec margo-flightctl-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && \
   sudo podman exec margo-flightctl-db psql -U postgres -tAc "select 1 from pg_roles where rolname='flightctl_app'" 2>/dev/null | grep -q 1 && break
   sleep 2
 done

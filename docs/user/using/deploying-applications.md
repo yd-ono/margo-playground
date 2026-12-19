@@ -91,7 +91,7 @@ YAML を書き換えたら、「チェックしてフォームに反映」で内
 
 1 つは、配下の機器を自分で指定する書き方です。`gw-01/sensor-b` と書くと、gw-01 の配下の sensor-b にデプロイします（[Example: Gateway Directed Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-directed-deployment-specification)）。
 
-もう 1 つは、ゲートウェイに任せる書き方です。`gw-01/*` と書くと、ゲートウェイが条件に合う配下の機器を選びます。どの機器を選んだかは、報告の `deviceId` でわかります（[Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)）。
+もう 1 つは、ゲートウェイに任せる書き方です。`gw-01/*` と書くと、ゲートウェイが条件に合う配下の機器を選びます。どの機器を選んだかは、報告の `workloadTargetId` でわかります（[Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)）。
 
 配下の機器への書き方は standalone モードだけで使えます。flightctl モードには see-thru gateway がないためです。
 
@@ -242,6 +242,15 @@ sequenceDiagram
 
 アダプターは指示書を部品ごとの flightctl アプリに書き換え、インストールは flightctl エージェントに任せます。状態の報告も、アダプターが 10 秒ごとに flightctl のアプリの状態を読み、デプロイ状況に変換して記録します。記録の処理は `POST .../status` と同じです。
 
+変換の結果は、デプロイの詳細の「裏側の flightctl での表現」タブで確かめられます。次の画面は、Hello World を edge-01 にデプロイしたときの例です。
+
+![裏側の flightctl での表現のタブ。状態の対応表、変換の結果、Margo の指示書、flightctl のアプリ設定に番号を付けている](../../images/screens/ja/flightctl-representation.png)
+
+- ① flightctl のアプリの状態と、Margo の状態の対応表です。
+- ② 変換の結果です。採用したバージョンとして報告する `manifestVersion`、flightctl のデバイス名、生成した flightctl アプリの名前、flightctl に渡し終えたかどうかが表示されます。
+- ③ Margo の指示書（ApplicationDeployment）です。
+- ④ 同じ内容を flightctl のデバイス設定（`spec.applications`）に書き換えたものです。その下に、flightctl エージェントが報告したアプリの状態が続きます。
+
 利用者から見れば、どちらのモードでも UI の操作と見える状態は同じです。flightctl の状態と Margo の状態の対応は、[デプロイの状態とエラーコード](../references/deployment-statuses.md#flightctl-モードでの状態の対応) にまとめています。
 
 ## 管理サーバーが事前に拒否する場合
@@ -271,7 +280,7 @@ curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:8480/wfm/v1
   "repository": "margo/apps/hello-world",
   "version": "1.0.0",
   "profileId": "hello-world-compose",
-  "deviceId": "edge-01",
+  "workloadTargetId": "edge-01",
   "values": {"addressee": "Margo", "hostPort": 8081}
 }'
 ```
@@ -279,7 +288,7 @@ curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:8480/wfm/v1
 本文の主な項目は次のとおりです。
 
 - `profileId`: デプロイプロファイルの id、または `#0` のような番号（必須）
-- `deviceId`: デプロイ先（[デプロイ先の書き方](#デプロイ先の書き方) を参照）
+- `workloadTargetId`: デプロイ先（[デプロイ先の書き方](#デプロイ先の書き方) を参照）
 - `values`: パラメーターの値
 - `dryRun`: `true` なら作成せずに指示書だけを返します
 - `force`: 配置条件を満たさなくても作成します

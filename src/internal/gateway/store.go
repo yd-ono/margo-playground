@@ -151,55 +151,55 @@ type ChildTarget struct {
 }
 
 // TargetRecord is a workload target with its reported profile. The key is
-// clientId + "|" + workloadTargetId (a deviceId is scoped to one client).
+// clientId + "|" + workloadTargetId (a workloadTargetId is scoped to one client).
 type TargetRecord struct {
-	ClientID   string                 `json:"clientId"`
-	DeviceID   string                 `json:"deviceId"` // as reported in the route, e.g. gw-01/sensor-a
-	Parent     string                 `json:"parent,omitempty"`
-	Profile    margo.Profile          `json:"profile"`
-	Extensions map[string]interface{} `json:"extensions,omitempty"`
-	Mapping    json.RawMessage        `json:"mapping,omitempty"` // profile mapping (informative)
-	CreatedAt  time.Time              `json:"createdAt"`
-	UpdatedAt  time.Time              `json:"updatedAt"`
-	Revision   int                    `json:"revision"`
+	ClientID         string                 `json:"clientId"`
+	WorkloadTargetID string                 `json:"workloadTargetId"` // as reported in the route, e.g. gw-01/sensor-a
+	Parent           string                 `json:"parent,omitempty"`
+	Profile          margo.Profile          `json:"profile"`
+	Extensions       map[string]interface{} `json:"extensions,omitempty"`
+	Mapping          json.RawMessage        `json:"mapping,omitempty"` // profile mapping (informative)
+	CreatedAt        time.Time              `json:"createdAt"`
+	UpdatedAt        time.Time              `json:"updatedAt"`
+	Revision         int                    `json:"revision"`
 }
 
 // DeploymentRecord is an ApplicationDeployment managed by the WFM.
 type DeploymentRecord struct {
-	ID            string                          `json:"id"`
-	ClientID      string                          `json:"clientId"`
-	DeviceID      string                          `json:"deviceId"` // metadata.deviceId (may end with /*)
-	AppID         string                          `json:"appId"`
-	Repository    string                          `json:"repository"`
-	Version       string                          `json:"version"`
-	ProfileID     string                          `json:"profileId"`
-	ProfileKey    string                          `json:"profileKey"`
-	UserValues    map[string]interface{}          `json:"userValues"`
-	Doc           *margo.ApplicationDeployment    `json:"doc"`
-	YAML          string                          `json:"yaml"`
-	Digest        string                          `json:"digest"`
-	Digests       []string                        `json:"digests"` // all revisions (content-addressed, immutable)
-	Phase         string                          `json:"phase"`   // active | deleting | deleted
-	CreatedAt     time.Time                       `json:"createdAt"`
-	UpdatedAt     time.Time                       `json:"updatedAt"`
-	Revision      int                             `json:"revision"`
-	Status        *margo.DeploymentStatusManifest `json:"status,omitempty"`
-	StatusAt      time.Time                       `json:"statusAt"`
-	StatusHistory []StatusEvent                   `json:"statusHistory"`
-	Placement     *margo.PlacementResult          `json:"placement,omitempty"`
-	Conflicts     []PortConflict                  `json:"conflicts,omitempty"`     // preview only
-	AutoPurge     bool                            `json:"autoPurge,omitempty"`     // purge once the client reports removed (demo reset)
-	DeletedAt     time.Time                       `json:"deletedAt,omitempty"`     // when it left the desired state
-	RemovalSeenAt time.Time                       `json:"removalSeenAt,omitempty"` // first manifest fetch without it after DeletedAt
-	PolicyID      string                          `json:"policyId,omitempty"`      // owned by a fleet policy (fleet.go)
-	Southbound    SouthboundState                 `json:"southbound"`
+	ID               string                          `json:"id"`
+	ClientID         string                          `json:"clientId"`
+	WorkloadTargetID string                          `json:"workloadTargetId"` // metadata.workloadTargetId (may end with /*)
+	AppID            string                          `json:"appId"`
+	Repository       string                          `json:"repository"`
+	Version          string                          `json:"version"`
+	ProfileID        string                          `json:"profileId"`
+	ProfileKey       string                          `json:"profileKey"`
+	UserValues       map[string]interface{}          `json:"userValues"`
+	Doc              *margo.ApplicationDeployment    `json:"doc"`
+	YAML             string                          `json:"yaml"`
+	Digest           string                          `json:"digest"`
+	Digests          []string                        `json:"digests"` // all revisions (content-addressed, immutable)
+	Phase            string                          `json:"phase"`   // active | deleting | deleted
+	CreatedAt        time.Time                       `json:"createdAt"`
+	UpdatedAt        time.Time                       `json:"updatedAt"`
+	Revision         int                             `json:"revision"`
+	Status           *margo.DeploymentStatusManifest `json:"status,omitempty"`
+	StatusAt         time.Time                       `json:"statusAt"`
+	StatusHistory    []StatusEvent                   `json:"statusHistory"`
+	Placement        *margo.PlacementResult          `json:"placement,omitempty"`
+	Conflicts        []PortConflict                  `json:"conflicts,omitempty"`     // preview only
+	AutoPurge        bool                            `json:"autoPurge,omitempty"`     // purge once the client reports removed (demo reset)
+	DeletedAt        time.Time                       `json:"deletedAt,omitempty"`     // when it left the desired state
+	RemovalSeenAt    time.Time                       `json:"removalSeenAt,omitempty"` // first manifest fetch without it after DeletedAt
+	PolicyID         string                          `json:"policyId,omitempty"`      // owned by a fleet policy (fleet.go)
+	Southbound       SouthboundState                 `json:"southbound"`
 }
 
 type StatusEvent struct {
 	At                     time.Time `json:"at"`
 	State                  string    `json:"state"`
 	AdoptedManifestVersion uint64    `json:"adoptedManifestVersion"`
-	DeviceID               string    `json:"deviceId,omitempty"`
+	WorkloadTargetID       string    `json:"workloadTargetId,omitempty"`
 	Error                  string    `json:"error,omitempty"`
 	Components             string    `json:"components"`
 }
@@ -275,7 +275,7 @@ func OpenStore(dir string) (*Store, error) {
 		Settings: GlobalSettings{RateLimitPerMinute: 120, MISSequence: 1}}
 	b, err := os.ReadFile(st.path)
 	if err == nil {
-		if err := json.Unmarshal(b, &st.S); err != nil {
+		if err := json.Unmarshal(margo.UpgradeStoredJSON(b), &st.S); err != nil {
 			return nil, err
 		}
 	}
@@ -325,4 +325,4 @@ func (s *Store) SaveLocked() error {
 	return os.Rename(tmp, s.path)
 }
 
-func TargetKey(client, device string) string { return client + "|" + device }
+func TargetKey(client, target string) string { return client + "|" + target }

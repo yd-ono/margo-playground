@@ -66,7 +66,7 @@ Other documents show certificates and operations at work.
 There are three tools for seeing with your own eyes that the demo behaves as the specification says.
 [Inspecting devices with the terminal](using/terminal.en.md) lets you log in to a device from your browser and watch the apps at work.
 The [API playground](using/api-playground.en.md) sends real requests over mutual TLS to the Workload Management API.
-[Specification conformance testing](using/conformance-testing.en.md) checks 43 items automatically.
+[Specification conformance testing](using/conformance-testing.en.md) checks 45 items automatically.
 
 Some documents are for showing the demo to others or experiencing it end to end.
 [Experiencing the user stories](using/user-stories.en.md) maps each scene of the [margo.org user story](https://margo.org/about/#interoperability) to operations in this demo.
@@ -90,7 +90,7 @@ For setup and configuration, [Components](references/components.en.md) lists the
 
 Other material helps you interpret what you see while the demo runs.
 [Deployment states and error codes](references/deployment-statuses.en.md) explains Deployment Status states and errors, [Events (interface monitor)](references/events.en.md) explains the events shown in the interface monitor, and [Metrics](references/metrics.en.md) explains the metrics that are collected.
-[Conformance check items](references/conformance-checks.en.md) describes what each of the 43 items checks.
+[Conformance check items](references/conformance-checks.en.md) describes what each of the 45 items checks.
 
 On certificates and security, [Certificate architecture](references/certificate-architecture.en.md) explains how the CAs and certificates relate, and [Security notes](references/security-guidelines.en.md) explains what to watch out for in the demo environment.
 Finally, [Margo specification requirements and implementation](references/spec-compliance.en.md) lets you check the implementation status of each requirement in the specification.

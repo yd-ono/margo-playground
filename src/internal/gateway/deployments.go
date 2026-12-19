@@ -15,16 +15,16 @@ import (
 // DeploymentRequest is the north-bound request to instantiate an
 // ApplicationDeployment from an Application Description.
 type DeploymentRequest struct {
-	Repository string                 `json:"repository"`
-	Version    string                 `json:"version"`
-	ProfileID  string                 `json:"profileId"` // deployment profile id (or index "#0")
-	DeviceID   string                 `json:"deviceId"`  // workloadTargetId, gw/child or gw/*
-	ClientID   string                 `json:"clientId"`  // optional disambiguation
-	Name       string                 `json:"name"`      // metadata.name (optional)
-	Namespace  string                 `json:"namespace"` // metadata.namespace (optional)
-	Values     map[string]interface{} `json:"values"`    // user parameter values
-	Force      bool                   `json:"force"`     // deploy even if placement is not satisfied
-	DryRun     bool                   `json:"dryRun"`    // render the ApplicationDeployment without creating it
+	Repository       string                 `json:"repository"`
+	Version          string                 `json:"version"`
+	ProfileID        string                 `json:"profileId"`        // deployment profile id (or index "#0")
+	WorkloadTargetID string                 `json:"workloadTargetId"` // workloadTargetId, gw/child or gw/*
+	ClientID         string                 `json:"clientId"`         // optional disambiguation
+	Name             string                 `json:"name"`             // metadata.name (optional)
+	Namespace        string                 `json:"namespace"`        // metadata.namespace (optional)
+	Values           map[string]interface{} `json:"values"`           // user parameter values
+	Force            bool                   `json:"force"`            // deploy even if placement is not satisfied
+	DryRun           bool                   `json:"dryRun"`           // render the ApplicationDeployment without creating it
 }
 
 type APIError struct {
@@ -70,14 +70,14 @@ func findProfile(ad *margo.ApplicationDescription, id string) (*margo.Deployment
 
 // resolveTarget finds the client owning the workload target. For "gw/*" the
 // parent gateway target is returned.
-func (g *Gateway) resolveTarget(deviceID, clientID string) (*TargetRecord, error) {
-	look := deviceID
+func (g *Gateway) resolveTarget(targetID, clientID string) (*TargetRecord, error) {
+	look := targetID
 	if strings.HasSuffix(look, "/*") {
 		look = strings.TrimSuffix(look, "/*")
 	}
 	var found []*TargetRecord
 	for _, t := range g.Store.S.Targets {
-		if t.DeviceID == look && (clientID == "" || t.ClientID == clientID) {
+		if t.WorkloadTargetID == look && (clientID == "" || t.ClientID == clientID) {
 			found = append(found, t)
 		}
 	}
@@ -159,7 +159,7 @@ func (g *Gateway) childTargets(client, parent string) []*TargetRecord {
 			out = append(out, t)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].DeviceID < out[j].DeviceID })
+	sort.Slice(out, func(i, j int) bool { return out[i].WorkloadTargetID < out[j].WorkloadTargetID })
 	return out
 }
 
@@ -169,6 +169,40 @@ func renderDoc(doc *margo.ApplicationDeployment) (string, string, error) {
 		return "", "", err
 	}
 	return string(b), margo.Digest(b), nil
+}
+
+// rerenderLegacyDeployments re-renders ApplicationDeployment YAMLs that were
+// stored before the Playground followed Preview Release 4 (metadata.deviceId).
+// The document gets a new digest, so each affected client is served a newer
+// State Manifest and adopts the re-rendered document.
+func (g *Gateway) rerenderLegacyDeployments() {
+	g.Store.Lock()
+	defer g.Store.Unlock()
+	clients := map[string]bool{}
+	for _, rec := range g.Store.S.Deployments {
+		if rec.Doc == nil || !strings.Contains(rec.YAML, "\n    deviceId:") {
+			continue
+		}
+		if rec.Doc.Metadata.WorkloadTargetID == "" {
+			rec.Doc.Metadata.WorkloadTargetID = rec.WorkloadTargetID
+		}
+		y, d, err := renderDoc(rec.Doc)
+		if err != nil {
+			continue
+		}
+		g.blobs.Put(d, []byte(y))
+		rec.YAML, rec.Digest = y, d
+		rec.Digests = append(rec.Digests, d)
+		clients[rec.ClientID] = true
+	}
+	if len(clients) == 0 {
+		return
+	}
+	for id := range clients {
+		g.recomputeManifestLocked(id)
+		g.kick(id)
+	}
+	_ = g.Store.SaveLocked()
 }
 
 // CreateDeployment instantiates an ApplicationDeployment.
@@ -184,10 +218,10 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 	if err != nil {
 		return nil, err
 	}
-	if !margo.ValidDeploymentDeviceID(req.DeviceID) {
-		return nil, &APIError{Status: 422, Msg: "invalid deviceId"}
+	if !margo.ValidDeploymentWorkloadTargetID(req.WorkloadTargetID) {
+		return nil, &APIError{Status: 422, Msg: "invalid workloadTargetId"}
 	}
-	t, err := g.resolveTarget(req.DeviceID, req.ClientID)
+	t, err := g.resolveTarget(req.WorkloadTargetID, req.ClientID)
 	if err != nil {
 		return nil, err
 	}
@@ -196,8 +230,8 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 		return nil, &APIError{Status: 409, Msg: "the WFM client relationship for this target is not active"}
 	}
 	var placement margo.PlacementResult
-	if strings.HasSuffix(req.DeviceID, "/*") {
-		kids := g.childTargets(t.ClientID, t.DeviceID)
+	if strings.HasSuffix(req.WorkloadTargetID, "/*") {
+		kids := g.childTargets(t.ClientID, t.WorkloadTargetID)
 		if len(kids) == 0 {
 			return nil, &APIError{Status: 422, Msg: "autonomous placement requires a see-thru gateway with child workload targets"}
 		}
@@ -209,7 +243,7 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 				placement.KeySupported = true
 			}
 			placement.RuleSets = append(placement.RuleSets, margo.RuleSetResult{Matched: r.Eligible,
-				Expressions: []margo.ExpressionResult{{Expression: k.DeviceID, Matched: r.Eligible, Reason: r.Summary}}})
+				Expressions: []margo.ExpressionResult{{Expression: k.WorkloadTargetID, Matched: r.Eligible, Reason: r.Summary}}})
 		}
 	} else {
 		placement = g.EvaluateFor(t, dp)
@@ -235,7 +269,7 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 	}
 	doc := &margo.ApplicationDeployment{
 		ID: id,
-		Metadata: margo.DeploymentMetadata{Name: name, Namespace: ns, DeviceID: req.DeviceID,
+		Metadata: margo.DeploymentMetadata{Name: name, Namespace: ns, WorkloadTargetID: req.WorkloadTargetID,
 			Labels: map[string]string{"margo.org/application-version": ad.Metadata.Version}},
 		Spec: margo.ApplicationDeploymentSpec{ApplicationID: ad.ID, Parameters: params,
 			DeploymentProfile: margo.DeploymentProfileRef{Key: dp.Key, Components: dp.Components,
@@ -250,7 +284,7 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 		return nil, &APIError{Status: 409, Msg: "host port already in use on the device", Fields: conflictFields(conflicts)}
 	}
 	now := time.Now()
-	rec := &DeploymentRecord{ID: id, ClientID: t.ClientID, DeviceID: req.DeviceID, AppID: ad.ID, Repository: pkg.Repository,
+	rec := &DeploymentRecord{ID: id, ClientID: t.ClientID, WorkloadTargetID: req.WorkloadTargetID, AppID: ad.ID, Repository: pkg.Repository,
 		Version: ad.Metadata.Version, ProfileID: req.ProfileID, ProfileKey: dp.Key, UserValues: eff, Doc: doc, YAML: y,
 		Digest: d, Digests: []string{d}, Phase: "active", CreatedAt: now, UpdatedAt: now, Revision: 1, Placement: &placement}
 	if req.DryRun {
@@ -262,7 +296,7 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 	g.Store.S.Deployments[id] = rec
 	g.recomputeManifestLocked(t.ClientID)
 	_ = g.Store.SaveLocked()
-	g.Events.Add(Event{Channel: "gateway", Client: t.ClientID, Summary: fmt.Sprintf("ApplicationDeployment %s created for %s (%s %s)", id, req.DeviceID, ad.ID, ad.Metadata.Version)})
+	g.Events.Add(Event{Channel: "gateway", Client: t.ClientID, Summary: fmt.Sprintf("ApplicationDeployment %s created for %s (%s %s)", id, req.WorkloadTargetID, ad.ID, ad.Metadata.Version)})
 	g.kick(t.ClientID)
 	return rec, nil
 }
@@ -435,10 +469,10 @@ func (g *Gateway) ParseDeploymentYAML(src string) (*DeploymentRequest, []string,
 	if doc.Spec.ApplicationID == "" {
 		fe = append(fe, margo.FieldError{Field: "spec.applicationId", Message: "required"})
 	}
-	if doc.Metadata.DeviceID == "" {
-		fe = append(fe, margo.FieldError{Field: "metadata.deviceId", Message: "required"})
-	} else if !margo.ValidDeploymentDeviceID(doc.Metadata.DeviceID) {
-		fe = append(fe, margo.FieldError{Field: "metadata.deviceId", Message: "invalid workload target id"})
+	if doc.Metadata.WorkloadTargetID == "" {
+		fe = append(fe, margo.FieldError{Field: "metadata.workloadTargetId", Message: "required"})
+	} else if !margo.ValidDeploymentWorkloadTargetID(doc.Metadata.WorkloadTargetID) {
+		fe = append(fe, margo.FieldError{Field: "metadata.workloadTargetId", Message: "invalid workload target id"})
 	}
 	if doc.Spec.DeploymentProfile.Key == "" {
 		fe = append(fe, margo.FieldError{Field: "spec.deploymentProfile.key", Message: "required"})
@@ -510,6 +544,6 @@ func (g *Gateway) ParseDeploymentYAML(src string) (*DeploymentRequest, []string,
 	if name == ad.ID+"-00000000" || strings.HasSuffix(name, "-xxxxxxxx") {
 		name = "" // preview placeholder: the WFM generates the name
 	}
-	return &DeploymentRequest{Repository: pkg.Repository, Version: version, ProfileID: profileID, DeviceID: doc.Metadata.DeviceID,
+	return &DeploymentRequest{Repository: pkg.Repository, Version: version, ProfileID: profileID, WorkloadTargetID: doc.Metadata.WorkloadTargetID,
 		Name: name, Namespace: ns, Values: values}, warn, nil
 }

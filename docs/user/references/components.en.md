@@ -227,7 +227,7 @@ In standalone mode, the Margo management client installs workloads; in flightctl
 
 The management client is the device-side worker that receives deployment instructions from the Gateway and installs workloads. It starts as the Quadlet `/etc/containers/systemd/margo-wfm-client.container`, and its service name is `margo-wfm-client.service`.
 
-The image is `192.168.150.1:5050/margo/platform/margo-wfm-client:1.0.0`, with `Pull=newer`. It uses the host network and runs privileged. The client installs workloads itself: Compose with `podman-compose`, and Helm with `helm`. The device requirements are described in [Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/#compose-enabled-device-requirements) in the specification.
+The image is `192.168.150.1:5050/margo/platform/margo-wfm-client:1.0.0`, with `Pull=newer`. It uses the host network and runs privileged. The client installs workloads itself: Compose with `podman-compose`, and Helm with `helm`. The device requirements are described in [Workload Target Requirements](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-workload-targets/workload-target-requirements.md) in the specification.
 
 The client image (`images/client/Containerfile`) is based on Fedora minimal 44. It includes `podman-remote`, `podman-compose`, `kubectl` v1.31.4, and `helm` v3.16.4.
 

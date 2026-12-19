@@ -29,10 +29,10 @@ Prepare a Linux host that meets the [requirements](#requirements).
 For details, see [Preparing for installation](docs/user/installing/preparing-installation.en.md).
 
 Once the host is ready, fetch the reference sources and then run the setup script.
-The reference sources (flightctl and the Margo specification) are fetched into `references/`, pinned to the commits that were current when the demo was built. Neither is included in this repository.
+The reference sources (flightctl, the Margo specification Preview Release 4, and the Compose and Helm deployment technology specifications) are fetched into `references/`, pinned to the commits that were current when the demo was built. None of them is included in this repository.
 
 ```bash
-tools/fetch-references.sh            # Fetch references/flightctl and references/specification (first time only)
+tools/fetch-references.sh            # Fetch flightctl and the Margo specifications (core and the two deployment technology specifications) into references/
 deploy/up.sh                         # standalone mode: networks → Margo layer → create VMs → install Margo client (60-standalone-devices.sh)
 MARGO_MODE=flightctl deploy/up.sh    # flightctl mode: networks → flightctl → Margo layer → create VMs / enroll agents
 ```
@@ -93,8 +93,9 @@ Abbreviations still appear as-is in parts of the UI, in source code, in logs, an
 
 ## Features
 
+This demo follows Margo specification Preview Release 4 (2026-12-15; Workload Management API 1.0.0-rc.4). The rules specific to Compose and Helm follow the [deployment technology specifications](https://docs.margo.org/deployment-technology-specifications/registry) that were split out of the core.
 The demo has two modes with different purposes.
-The default, standalone mode, is the reference setup that fully reproduces the Margo specification. The management server (Workload Fleet Manager), which distributes apps, and the Margo management client on each device talk over [Margo's Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3). The traffic is protected by mutual TLS, in which both sides present identity certificates (SPIFFE Verifiable Identity Documents).
+The default, standalone mode, is the reference setup that fully reproduces the Margo specification. The management server (Workload Fleet Manager), which distributes apps, and the Margo management client on each device talk over [Margo's Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4). The traffic is protected by mutual TLS, in which both sides present identity certificates (SPIFFE Verifiable Identity Documents).
 The other, flightctl mode, is a setup that makes existing software (flightctl) conform to the Margo specification. Margo Gateway sits on top, and below it the server and agents are flightctl only. There is no Margo management client on the devices; the Gateway's flightctl adapter takes over that role.
 Both modes use the same UI and the same management API (the north API).
 
@@ -109,13 +110,13 @@ For details, see [Experiencing the user stories](docs/user/using/user-stories.en
 There is also a full set of highlights for checking the specification end to end.
 The catalog holds three Application Packages imported from the application registry: Hello World 1.0.0/1.1.0, Line Monitor 2.1.0/2.2.0 (from the fictional Kaizen Analytics), and Vision Inspector (from the fictional OptiSense Vision).
 For deployment, the demo evaluates [placement constraints](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes) and explains each result, and it can deploy with Compose (edge-01), Helm (edge-02, MicroShift), and through a [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) (gw-01, standalone only).
-You can also try updates and removal, [reserved error codes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#error-attributes), [polling intervals and downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) (standalone only), and [retries](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#retry-semantics).
+You can also try updates and removal, [reserved error codes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#error-attributes), [polling intervals and downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) (standalone only), and [retries](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#retry-semantics).
 For certificates, the demo shows on-device key generation, issuing and renewing identity certificates through a certificate signing request ([enrolled mode](https://docs.margo.org/specification/identity/credential-provisioning/#acquisition-modes)), stopping communication (retire), and [rotating the root CA](https://docs.margo.org/specification/identity/identity-lifecycle/#trust-anchor-rotation-playbook) (four steps).
 For [observability](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#exporting-observability-data), you check the metrics of devices that are allowed to export data in a central Prometheus.
 
 Finally, there are tools for seeing with your own eyes that things really work.
 The API playground sends real requests over mutual TLS to the Workload Management API so you can see what the headers and problem details mean.
-Specification conformance testing checks 43 items over real mutual TLS connections.
+Specification conformance testing checks 45 items over real mutual TLS connections.
 The terminal lets you log in to an edge device from your browser and inspect containers, Pods, logs, and HTTP responses.
 
 The presentation steps are in [Demo scenarios](docs/user/using/demo-scenarios.en.md), and the mapping to specification requirements is in [Margo specification requirements and implementation](docs/user/references/spec-compliance.en.md).
@@ -242,7 +243,7 @@ platform/      Device owner platform components (Helm chart for the in-cluster O
 images/        Containerfiles (gateway, client, ui, demo-app)
 packages/      Sample Application Packages (margo.yaml + resources, Compose Archive, Helm chart)
 tools/         Helper tools
-references/    Margo specification and flightctl sources (reference only; fetched with tools/fetch-references.sh, not tracked by git)
+references/    Margo specifications (core, plus the Compose and Helm deployment technology specifications) and flightctl sources (reference only; fetched with tools/fetch-references.sh, not tracked by git)
 .state/        Generated files (certificate infrastructure, config, DB, registry, VM keys; not tracked by git)
 ```
 

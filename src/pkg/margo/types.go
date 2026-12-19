@@ -151,11 +151,11 @@ type ApplicationDeployment struct {
 }
 
 type DeploymentMetadata struct {
-	Name        string            `yaml:"name" json:"name"`
-	Namespace   string            `yaml:"namespace" json:"namespace"`
-	DeviceID    string            `yaml:"deviceId" json:"deviceId"`
-	Labels      map[string]string `yaml:"labels,omitempty" json:"labels,omitempty"`
-	Annotations map[string]string `yaml:"annotations,omitempty" json:"annotations,omitempty"`
+	Name             string            `yaml:"name" json:"name"`
+	Namespace        string            `yaml:"namespace" json:"namespace"`
+	WorkloadTargetID string            `yaml:"workloadTargetId" json:"workloadTargetId"`
+	Labels           map[string]string `yaml:"labels,omitempty" json:"labels,omitempty"`
+	Annotations      map[string]string `yaml:"annotations,omitempty" json:"annotations,omitempty"`
 }
 
 type ApplicationDeploymentSpec struct {
@@ -231,7 +231,7 @@ type OverallStatus struct {
 
 type DeploymentStatusManifest struct {
 	DeploymentID           string            `json:"deploymentId"`
-	DeviceID               string            `json:"deviceId,omitempty"`
+	WorkloadTargetID       string            `json:"workloadTargetId"`
 	AdoptedManifestVersion uint64            `json:"adoptedManifestVersion"`
 	Status                 OverallStatus     `json:"status"`
 	Components             []ComponentStatus `json:"components"`
@@ -290,4 +290,12 @@ const (
 	AnnotationResource     = "org.margo.app.resource"
 	DeploymentKeyHelm      = "margo.org/deployment/helm"
 	DeploymentKeyCompose   = "margo.org/deployment/compose"
+)
+
+// Characteristics this Playground defines itself. They are not part of the
+// Margo specification (Preview Release 4 defines no nameplate or services
+// characteristic), so they carry the Playground's own x-margo-demo name.
+const (
+	CharNameplate = "x-margo-demo/nameplate" // vendor, modelNumber, serialNumber
+	CharServices  = "x-margo-demo/services"  // otelCollector: an OTEL collector is present
 )

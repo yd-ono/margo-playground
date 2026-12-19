@@ -145,7 +145,7 @@ func readJSON(r *http.Request, v interface{}) error {
 
 func (g *Gateway) apiInfo(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, 200, map[string]interface{}{
-		"specification":  "Margo pre-draft (Workload Management API 1.0.0-rc.3, Trust Bundle API 1.0.0-rc.3)",
+		"specification":  "Margo pre-draft (Preview Release 4: Workload Management API 1.0.0-rc.4, Trust Bundle API 1.0.0-rc.4)",
 		"trustDomain":    g.Cfg.TrustDomain,
 		"wfmId":          g.Cfg.WFMID,
 		"wfmSpiffeId":    spiffe.WFMID(g.Cfg.TrustDomain, g.Cfg.WFMID),
@@ -414,11 +414,11 @@ func (g *Gateway) apiEvaluate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	type tr struct {
-		ClientID  string                           `json:"clientId"`
-		DeviceID  string                           `json:"deviceId"`
-		Parent    string                           `json:"parent,omitempty"`
-		IsGateway bool                             `json:"isGateway"`
-		Results   map[string]margo.PlacementResult `json:"results"` // by profile id
+		ClientID         string                           `json:"clientId"`
+		WorkloadTargetID string                           `json:"workloadTargetId"`
+		Parent           string                           `json:"parent,omitempty"`
+		IsGateway        bool                             `json:"isGateway"`
+		Results          map[string]margo.PlacementResult `json:"results"` // by profile id
 	}
 	var out []tr
 	for _, t := range g.Store.S.Targets {
@@ -426,8 +426,8 @@ func (g *Gateway) apiEvaluate(w http.ResponseWriter, r *http.Request) error {
 		if cl == nil || cl.Status != "active" {
 			continue
 		}
-		e := tr{ClientID: t.ClientID, DeviceID: t.DeviceID, Parent: t.Parent, Results: map[string]margo.PlacementResult{}}
-		e.IsGateway = len(g.childTargets(t.ClientID, t.DeviceID)) > 0
+		e := tr{ClientID: t.ClientID, WorkloadTargetID: t.WorkloadTargetID, Parent: t.Parent, Results: map[string]margo.PlacementResult{}}
+		e.IsGateway = len(g.childTargets(t.ClientID, t.WorkloadTargetID)) > 0
 		for i := range ver.Description.DeploymentProfiles {
 			dp := &ver.Description.DeploymentProfiles[i]
 			id := dp.ID
@@ -438,7 +438,7 @@ func (g *Gateway) apiEvaluate(w http.ResponseWriter, r *http.Request) error {
 		}
 		out = append(out, e)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].DeviceID < out[j].DeviceID })
+	sort.Slice(out, func(i, j int) bool { return out[i].WorkloadTargetID < out[j].WorkloadTargetID })
 	writeJSON(w, 200, out)
 	return nil
 }
@@ -524,7 +524,7 @@ func (g *Gateway) apiDevices(w http.ResponseWriter, r *http.Request) error {
 				v.Targets = append(v.Targets, t)
 			}
 		}
-		sort.Slice(v.Targets, func(i, j int) bool { return v.Targets[i].DeviceID < v.Targets[j].DeviceID })
+		sort.Slice(v.Targets, func(i, j int) bool { return v.Targets[i].WorkloadTargetID < v.Targets[j].WorkloadTargetID })
 		if d, ok := byName[c.FlightctlDevice]; ok {
 			v.Fctl = fctlSummary(d)
 		}
@@ -610,7 +610,7 @@ func defaultSettings(role string) ClientSettings {
 // ApproveEnrollment approves a flightctl EnrollmentRequest and establishes the
 // Margo WFM Client relationship (accepted-client policy entry + SVID).
 func (g *Gateway) ApproveEnrollment(er string, req approveReq) (*ClientRecord, error) {
-	if req.ClientID == "" || !spiffe.ValidSegment(req.ClientID) || !margo.ValidDeviceID(req.ClientID) {
+	if req.ClientID == "" || !spiffe.ValidSegment(req.ClientID) || !margo.ValidWorkloadTargetID(req.ClientID) {
 		return nil, &APIError{Status: 422, Msg: "clientId MUST be a valid wfm-client-id (letters, digits, '.', '-', '_')"}
 	}
 	if req.Role == "" || g.Fctl != nil {
@@ -648,7 +648,9 @@ func (g *Gateway) ApproveEnrollment(er string, req approveReq) (*ClientRecord, e
 		g.Store.clearTargetsLocked(cl.ClientID) // derived again from the flightctl device
 	}
 	cl.FlightctlDevice = er
-	cl.Labels = labels
+	// a device approved again under its name (mode switch, reinstall) keeps the labels the
+	// operator gave it (site, line, ...); the margo.org/ labels describe this enrollment
+	cl.Labels = keepOperatorLabels(cl.Labels, labels)
 	g.recomputeManifestLocked(cl.ClientID)
 	_ = g.Store.SaveLocked()
 	g.Events.Add(Event{Channel: "gateway", Client: req.ClientID, Summary: fmt.Sprintf("enrollment %s approved; device %s is managed through flightctl (the gateway plays its WFM-client role)", er, cl.ClientID)})

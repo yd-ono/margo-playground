@@ -6,7 +6,7 @@
 
 1 つは、Margo のワークロード管理 API（Workload Management API）です。デバイスはこの API で自分の特性を報告し、自分あての指示書を受け取り、その結果を返します。もう 1 つは証明書発行サービス（Margo Identity Service）で、ディスカバリ、トラストバンドル、身元証明書（SPIFFE Verifiable Identity Document）の登録を受け持ちます。デバイスは証明書発行サービスで身元を確立してから、ワークロード管理 API を使い始めます。このデモ独自のベンダー拡張 `x-margo-demo-extensions` の形も、最後に説明します。
 
-準拠している仕様は [Workload Management API 1.0.0-rc.3](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3/) と [Trust Bundle API 1.0.0-rc.3](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3/) です。
+準拠している仕様は [Workload Management API 1.0.0-rc.4](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4/) と [Trust Bundle API 1.0.0-rc.4](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4/) です。
 
 この API を呼ぶのは、standalone モードでは、デバイス上の Margo 管理クライアントとデバイスシミュレーターです。どちらのモードでも、API プレイグラウンド、適合性チェック、外部のクライアントから呼べます。
 
@@ -166,7 +166,11 @@ flowchart TD
 
 表にないパスは `404`（`about:blank`、"no such endpoint"）、許可されないメソッドは `405` です。
 
-`workloadTargetId` は、自デバイスの ID（例 `edge-01`）か、see-thru gateway の子デバイス `<親>/<子>`（例 `gw-01/sensor-a`）です。see-thru gateway は、自分では管理サーバーと話せない子デバイスに代わって、その Profile を報告するデバイスです（仕様の [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways)）。
+`workloadTargetId` は、アプリの配置先（Workload Target）の ID です。この手引きと UI が「デバイス」「デプロイ先」と呼んでいるものを、仕様ではこう呼びます。値は、自デバイスの ID（例 `edge-01`）か、see-thru gateway の子デバイス `<親>/<子>`（例 `gw-01/sensor-a`）です。see-thru gateway は、自分では管理サーバーと話せない子デバイスに代わって、その Profile を報告するデバイスです（仕様の [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways)）。
+
+子デバイスの ID を URL に書くときは、区切りの `/` を `%2F` にパーセントエンコードします。たとえば `gw-01/sensor-a` の Profile は、`PUT /api/v1/profile/gw-01%2Fsensor-a` で報告します。こうすると、ID 全体が URL の 1 つの区切りに収まります。管理サーバーは受け取った値をデコードし、`gw-01/sensor-a` として扱います（仕様の [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)）。指示書の `metadata.workloadTargetId` と状態報告の `workloadTargetId` には、デコードした後の値がそのまま入ります。
+
+`%2F` にせず `/` のまま送った要求（`/api/v1/profile/gw-01/sensor-a`）は、このデモではどのエンドポイントにも当たらない要求として `404`（`about:blank`）にします。仕様はクライアントにエンコードを義務付けているだけで、エンコードしていない要求への応答は決めていません。この `404` はこのデモの解釈です。
 
 ### PUT /api/v1/profile/{workloadTargetId}
 
@@ -174,19 +178,19 @@ flowchart TD
 
 新しいデプロイ先なら `201 Created`、既存のプロファイルを置き換えたときは `200 OK` です。ID に使えない文字がある、JSON が壊れている、`characteristics` がない場合は `400 invalid-request` です。特性キーの重複などの意味上の誤りは `422 semantic-error` で、`errors[]` に詳細が入ります。子デバイスの ID なのに親が登録されていなければ、`404 gateway-not-found` です。
 
-本文で必須なのは `characteristics` で、形は仕様の [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes) のとおりです。仕様拡張のキー（`x-<名前>-extensions`）は、中身を知らなくても取り込みを失敗させず、そのまま保存します。ただし値はオブジェクトでなければなりません。そのほかの未知の属性は、検証エラーにします。
+本文で必須なのは `characteristics` で、形は仕様の [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes) のとおりです。どの特性を報告するかは、本体の仕様ではなく、デプロイ技術ごとの仕様（[Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry)）が決めています。Compose と Helm の仕様は、どちらも CPU、メモリ、ストレージ、周辺機器、インタフェースの報告を求めています。仕様拡張のキー（`x-<名前>-extensions`）は、中身を知らなくても取り込みを失敗させず、そのまま保存します。ただし値はオブジェクトでなければなりません。そのほかの未知の属性は、検証エラーにします。
 
-このデモのクライアントは、`x-margo-demo-extensions.host` に自デバイスの OS、カーネル、ホスト名、アドレスなどを入れます。これは UI の表示用で、配置の判定には使いません。
+このデモのクライアントは、`x-margo-demo-extensions.host` に自デバイスの OS、カーネル、ホスト名、アドレスなどを入れます。これは UI の表示用で、配置の判定には使いません。特性の `x-margo-demo/nameplate`（ベンダー、型番、シリアル番号）と `x-margo-demo/services`（OpenTelemetry コレクターの有無）も、このデモが独自に決めたものです。以前の仕様にあった `margo.org/nameplate` と `margo.org/services` は Preview Release 4 で無くなったので、このデモ独自の名前に変えました。
 
 ### DELETE /api/v1/profile/{workloadTargetId}
 
-デプロイ先を削除します。see-thru gateway の場合は、配下の子デバイスも消えます。成功すると `204` で、存在しなければ `404 device-not-found` です。
+デプロイ先を削除します。see-thru gateway の場合は、配下の子デバイスも消えます。成功すると `204` で、存在しなければ `404 workload-target-not-found` です。
 
 ### PUT / DELETE /api/v1/profile/mapping/{workloadTargetId}
 
-プロファイルマッピングは、Profile に添える参考情報です。本文は「名前 → `{"key": ..., "property": "$..."}`」の JSON オブジェクトで、`property` は `$` で始まる JSONPath でなければなりません。
+プロファイルマッピングは、Profile に添える参考情報です。仕様でもまだ意図を説明した段階のページで、正式な一部ではありません。子デバイスの ID は、Profile と同じく `/` を `%2F` にして書きます。本文は「名前 → `{"key": ..., "property": "$..."}`」の JSON オブジェクトで、`property` は `$` で始まる JSONPath でなければなりません。
 
-作成なら `201`、置換なら `200`、削除なら `204` を返します。JSON が壊れている、ID が不正なときは `400 invalid-request` です。`key` や `property` が足りない・不正なときは `422 semantic-error` です。プロファイルがないとき、または削除するマッピングがないときは `404 device-not-found` です。
+作成なら `201`、置換なら `200`、削除なら `204` を返します。JSON が壊れている、ID が不正なときは `400 invalid-request` です。`key` や `property` が足りない・不正なときは `422 semantic-error` です。プロファイルがないとき、または削除するマッピングがないときは `404 workload-target-not-found` です。
 
 ### GET /api/v1/deployments（State Manifest）
 
@@ -233,16 +237,18 @@ flowchart TD
 ```json
 {
   "deploymentId": "<UUID>",
-  "deviceId": "edge-01",
+  "workloadTargetId": "edge-01",
   "adoptedManifestVersion": 7,
   "status": {"state": "installed"},
   "components": [{"name": "hello-web", "state": "installed"}]
 }
 ```
 
+`workloadTargetId` は必須で、どの配置先についての報告かを示します（仕様の [Request Body Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes)）。see-thru gateway が子デバイスの分を報告するときは、`gw-01/sensor-a` のように親から子までを `/` でつないだ ID を書きます。`gw-01/*` と指定されたデプロイでは、ゲートウェイが選んだ子の ID が入ります。子を 1 つも選べなかったときは、このデモではゲートウェイ自身の ID を入れます。
+
 そのデプロイの最初の報告なら `201 Created`、2 回目以降は `200 OK` です。JSON が壊れていると `400 invalid-request` です。
 
-内容がおかしいときは `422 semantic-error` を返します。状態値が不正、`deploymentId` がパスと違う、このクライアントのデプロイでない場合が当てはまります。`adoptedManifestVersion` が公開済みの最新値より大きい場合も同じです。`components` に過不足（未知の名前や抜け）がある場合も `422` です。
+内容がおかしいときは `422 semantic-error` を返します。状態値が不正、`workloadTargetId` がない・形が不正、`deploymentId` がパスと違う、このクライアントのデプロイでない場合が当てはまります。`adoptedManifestVersion` が公開済みの最新値より大きい場合も同じです。`components` に過不足（未知の名前や抜け）がある場合も `422` です。
 
 状態値とエラーコードは[デプロイ状態](deployment-statuses.md)を参照してください。
 
@@ -275,7 +281,7 @@ flowchart TD
 | [`invalid-request`](https://docs.margo.org/specification/problem-types/#invalid-request) | 400 | ボディや ID が不正 |
 | [`semantic-error`](https://docs.margo.org/specification/problem-types/#semantic-error) | 422 | 意味上の誤り |
 | [`gateway-not-found`](https://docs.margo.org/specification/problem-types/#gateway-not-found) | 404 | 子デバイスの親が未登録 |
-| [`device-not-found`](https://docs.margo.org/specification/problem-types/#device-not-found) | 404 | デプロイ先・マッピングがない |
+| [`workload-target-not-found`](https://docs.margo.org/specification/problem-types/#workload-target-not-found) | 404 | デプロイ先・マッピングがない |
 | [`server-cannot-generate-response`](https://docs.margo.org/specification/problem-types/#server-cannot-generate-response) | 406 | `Accept` に応えられない |
 | [`deployment-not-found`](https://docs.margo.org/specification/problem-types/#deployment-not-found) | 404 | 個別 YAML が見つからない |
 | [`invalid-bundle`](https://docs.margo.org/specification/problem-types/#invalid-bundle) | 404 | バンドルが見つからない |

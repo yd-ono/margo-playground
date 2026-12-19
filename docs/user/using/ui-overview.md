@@ -129,7 +129,7 @@ flowchart LR
 
 「通信モニター」（`#/monitor`）は、管理サーバーを通る通信をチャネル別にリアルタイムで表示します（[下の節](#通信モニター)）。
 
-「仕様準拠テスト」（`#/conformance`）は、Gateway が仕様を守っているかを 43 項目の自動検査で確かめます（[仕様準拠テスト](conformance-testing.md)）。
+「仕様準拠テスト」（`#/conformance`）は、Gateway が仕様を守っているかを 45 項目の自動検査で確かめます（[仕様準拠テスト](conformance-testing.md)）。
 
 「管理サーバーの設定」（`#/settings`）には、仕様で決められた動きを体験するためのスイッチが並びます。
 メンテナンスモード、アクセス回数の制限、登録申請の自動承認（flightctl モード）、デモのリセットがここにあります（[API プレイグラウンド](api-playground.md#再試行の挙動を試す)）。
@@ -144,7 +144,7 @@ flightctl モードは、既存のソフトウェア（flightctl）を Margo 仕
 表示の違いは、ほとんどがこの「デバイスに Margo クライアントがいるかどうか」から生まれます。
 
 いちばん目に付くのは、デバイスの加え方です。
-standalone モードでは「デバイスを登録」でデバイスを加えます。flightctl モードでは、「登録申請」に届いた申請を「承認」します。このとき役割は選べません。
+standalone モードでは「デバイスを登録」でデバイスを加えます。flightctl モードでは、「承認待ちの登録申請」に届いた申請を「承認」します。このとき役割は選べません。
 
 デプロイ詳細のタブも違います。
 standalone モードでは「デバイスでのインストール」タブが表示されます。flightctl モードでは代わりに「裏側の flightctl での表現」タブが表示され、flightctl から Margo への状態の対応表も見られます。
@@ -152,7 +152,8 @@ standalone モードでは「デバイスでのインストール」タブが表
 デバイス詳細の「証明書」「確認の間隔と停止時間」「配下の機器」タブは、standalone モードでだけ表示されます。
 flightctl モードでは、デバイスに Margo クライアントがないため表示されません。
 
-同じ理由で、flightctl モードでは「ゼロタッチ登録」画面が使えません。代わりに、flightctl の登録申請と自動承認を使う旨の案内が表示されます。
+同じ理由で、flightctl モードでは「ゼロタッチ登録」画面のうち、出荷時証明書による登録と軽量シミュレーターが使えません。画面には、flightctl の登録申請と自動承認を使う旨の案内が表示されます。
+コンテナデバイスの追加と受け入れ予約は flightctl モードでも使えます。予約したデバイスの登録申請は、自動で承認されます。
 フリートの拠点ごとの更新時間帯も、standalone モードでだけ使えます。
 
 ホームの説明と構成図も、モードに合わせて変わります。
@@ -176,7 +177,7 @@ standalone モードでは Margo だけで動かす構成を、flightctl モー�
 | trust anchor | ルート CA | [Trust Anchor Rotation Playbook](https://docs.margo.org/specification/identity/identity-lifecycle/#trust-anchor-rotation-playbook) |
 | placement constraints | 動かせるデバイスの条件 | [PlacementConstraints Attributes](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes) |
 | deployment profile | インストール方法 | [DeploymentProfile Attributes](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
-| Extended device downtime | 確認の間隔と停止時間 | [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) |
+| Extended Workload Fleet Manager Client Downtime | 確認の間隔と停止時間 | [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) |
 
 ## マニュアルを横に表示する
 

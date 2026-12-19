@@ -12,14 +12,14 @@ import (
 )
 
 var (
-	reAppID      = regexp.MustCompile(`^[a-z0-9-]{1,200}$`)
-	reOCIRepo    = regexp.MustCompile(`^oci://.+`)
-	reRevision   = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:_([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)
-	reTimeout    = regexp.MustCompile(`^\d+m\d+s$`)
-	reEmail      = regexp.MustCompile(`.*@[a-z0-9.-]*`)
-	reExtension  = regexp.MustCompile(`^x-[a-z][a-z0-9-]*-extensions$`)
-	reDeviceID   = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
-	reDeviceIDWC = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*(/\*)?$`)
+	reAppID              = regexp.MustCompile(`^[a-z0-9-]{1,200}$`)
+	reOCIRepo            = regexp.MustCompile(`^oci://.+`)
+	reRevision           = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:_([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)
+	reTimeout            = regexp.MustCompile(`^\d+m\d+s$`)
+	reEmail              = regexp.MustCompile(`.*@[a-z0-9.-]*`)
+	reExtension          = regexp.MustCompile(`^x-[a-z][a-z0-9-]*-extensions$`)
+	reWorkloadTargetID   = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
+	reWorkloadTargetIDWC = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*(/\*)?$`)
 )
 
 // FieldError is a field-level validation error (RFC 9457 "errors" extension member).
@@ -42,11 +42,17 @@ func (f FieldErrors) Error() string {
 	return strings.Join(parts, "; ")
 }
 
-func IsExtensionKey(k string) bool { return reExtension.MatchString(k) }
-func ValidDeviceID(id string) bool { return reDeviceID.MatchString(id) }
-func ValidDeploymentDeviceID(id string) bool {
-	return reDeviceIDWC.MatchString(id)
+func IsExtensionKey(k string) bool         { return reExtension.MatchString(k) }
+func ValidWorkloadTargetID(id string) bool { return reWorkloadTargetID.MatchString(id) }
+func ValidDeploymentWorkloadTargetID(id string) bool {
+	return reWorkloadTargetIDWC.MatchString(id)
 }
+
+// TargetRouteParam returns a workloadTargetId as the {workloadTargetId} route
+// parameter: each "/" separator of a child id is percent-encoded as %2F so the
+// value forms a single path segment (profiles §Route Parameters). The ids
+// themselves contain only unreserved characters and need no encoding.
+func TargetRouteParam(id string) string { return strings.ReplaceAll(id, "/", "%2F") }
 
 var validOperators = map[string]bool{"In": true, "NotIn": true, "Exists": true, "DoesNotExist": true,
 	"Gt": true, "Lt": true, "GtEq": true, "LtEq": true, "ContainsAll": true, "ContainsAny": true}

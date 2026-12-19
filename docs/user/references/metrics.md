@@ -126,7 +126,7 @@ flightctl モードでは、Gateway が設定と `MARGO_CONFIG_REVISION` を変�
 
 ## Kubernetes デバイスのコレクター（edge-02）
 
-Kubernetes のデバイスでは、クラスターの中にコレクターを置きます。Helm チャート `margo-otel-k8s` が、名前空間 `margo-observability` に入れます（`otelK8sConfig`）。収集する項目は、仕様の [Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes) と [Kubernetes Attributes Processor](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes-attributes-processor) にあたります。
+Kubernetes のデバイスでは、クラスターの中にコレクターを置きます。Helm チャート `margo-otel-k8s` が、名前空間 `margo-observability` に入れます（`otelK8sConfig`）。収集する項目は、仕様の [Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements) と [Kubernetes Attributes Processor](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-attributes-processor) にあたります。
 
 設定の組み立ては、デバイスの OTEL コレクターとほぼ同じで、受け取る部品が Kubernetes 向けに変わります。
 

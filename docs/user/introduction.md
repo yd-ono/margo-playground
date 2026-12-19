@@ -37,14 +37,20 @@ Linux Foundation のもとで、産業オートメーションに関わる企業
 コンセントの形が決まっているから、どのメーカーの家電でもどの家の壁に挿せるのと同じ考え方です。
 
 仕様の原文は `references/specification` に取得します。公式ドキュメントは [docs.margo.org](https://docs.margo.org/) で読めます。
+このデモが沿っているのは、Preview Release 4（2026-12-15、コミット `21f6129`）です。
+Preview Release 4 では、Compose と Helm に固有の決まりが本体から切り出され、デプロイ技術ごとの仕様になりました。
+一覧は [Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry) にあり、原文は `references/deployment-specification-compose` と `references/deployment-specification-helm` に取得します。
 このデモが沿っている仕様は次のとおりです。
 
-- [ワークロード管理 API（Workload Management API）](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3) 1.0.0-rc.3
-- [トラストバンドル API（Trust Bundle API）](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3) 1.0.0-rc.3
+- [ワークロード管理 API（Workload Management API）](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4) 1.0.0-rc.4
+- [トラストバンドル API（Trust Bundle API）](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4) 1.0.0-rc.4
 - [Margo の認証・認可フレームワーク（Margo Identity and Authorization Framework）](https://docs.margo.org/specification/identity/identity-framework/)
 - [管理サーバーの身元確認プロファイル](https://docs.margo.org/specification/identity/wfm-identity-profile/)
 - [Application Description](https://docs.margo.org/specification/applications/application-description/)（`margo.yaml`）
-- [Application Registry](https://docs.margo.org/specification/applications/application-registry/#application-package-manifest) の Application Package と [Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure)
+- [Application Registry](https://docs.margo.org/specification/applications/application-registry/#application-package-manifest) の Application Package
+- [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)（アプリの配置先に求めること）
+- [Compose のデプロイ技術の仕様](https://github.com/margo/deployment-specification-compose/blob/pre-draft/README.md) 1.0.0-rc.4（`margo.org/deployment/compose`。Profile の特性、[Compose Archive の構造](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure)、計測データの収集）
+- [Helm のデプロイ技術の仕様](https://github.com/margo/deployment-specification-helm/blob/pre-draft/README.md) 1.0.0-rc.4（`margo.org/deployment/helm`。Profile の特性、使えない Helm の機能、計測データの収集）
 
 ### 登場する役割
 
@@ -118,12 +124,12 @@ sequenceDiagram
 
 1. アプリ開発者が、アプリケーションパッケージをレジストリに公開します。パッケージの中心は、アプリケーション記述（`margo.yaml`）という説明書です（[Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)）。
 2. 管理サーバーはレジストリからパッケージを読み込み、カタログに載せます（[Retrieving an Application Package](https://docs.margo.org/specification/applications/application-registry/#retrieving-an-application-package)）。
-3. 管理クライアントは、デバイスの特性（Profile）を管理サーバーに報告します。CPU やメモリ、使える技術などです（[Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/)）。
+3. 管理クライアントは、デバイスの特性（Profile）を管理サーバーに報告します。CPU やメモリ、使える技術などです（[Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/)）。仕様は、アプリの配置先を Workload Target と呼びます。この手引きと UI では、分かりやすく「デバイス」と呼んでいます。
 4. 利用者がカタログからアプリを選び、デバイスとパラメータを決めると、管理サーバーは指示書（[ApplicationDeployment](https://docs.margo.org/specification/margo-management-interface/desired-state/#applicationdeployment-yaml-definition)）を作ります。指示書は「1 つのアプリをどのデバイスにどう入れるか」を書いた文書です。
-5. 管理サーバーはデバイスごとに、そのデバイスに入れるべき指示書の一覧（[State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)）を用意します。管理クライアントはこの一覧を定期的に確かめます。
+5. 管理サーバーは管理クライアントごとに、そのデバイス（と、あれば配下の機器）に入れるべき指示書の一覧（[State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)）を用意します。管理クライアントはこの一覧を定期的に確かめます。
 6. 一覧に変化があれば、管理クライアントは新しい指示書を受け取ります（[Deployment Workflow](https://docs.margo.org/specification/margo-management-interface/desired-state/#deployment-workflow)）。
 7. 管理クライアントは、レジストリから部品を取得します。
-8. 取得した部品で、アプリを入れたり消したりします（[Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/)）。
+8. 取得した部品で、アプリを入れたり消したりします（[Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)）。
 9. 最後に、結果をデプロイ状況（[Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/)）として管理サーバーに報告します。
 
 この流れには、Margo らしい考え方が 2 つ表れています。
@@ -189,7 +195,7 @@ standalone モードでは、拠点ごとの状態を一か所で見て、拠点
 
 最後に、検証の道具がそろっています。
 API プレイグラウンドでは、ワークロード管理 API に相互 TLS の本物の要求を送り、応答の意味を確かめられます。
-仕様準拠テストは、仕様の要求 43 項目を自動で検査します。
+仕様準拠テストは、仕様の要求 45 項目を自動で検査します。
 ターミナルでは、ブラウザからデバイスにログインし、アプリが本当に動いているかを見られます。
 
 そして standalone モードでは、margo.org のユーザーストーリーの各場面を順に体験できます（[ユーザーストーリーを体験する](using/user-stories.md)）。
@@ -323,15 +329,16 @@ UI から見た入口は standalone モードと同じ Gateway です。
 | 用語 | UI での言い方 | 意味 | 仕様 |
 |---|---|---|---|
 | アプリケーション記述（Application Description、`margo.yaml`） | アプリの説明書 | アプリの名前、部品（コンポーネント）、配置条件、パラメータを書いた文書 | [アプリケーション記述](https://docs.margo.org/specification/applications/application-description/) |
-| デプロイ方式（Deployment Profile） | デプロイ方式 | Compose か Helm か、と部品の一覧 | [デプロイ方式の属性](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
+| デプロイ方式（Deployment Profile） | デプロイ方式 | デプロイ技術のキー（Compose か Helm か）と部品の一覧 | [デプロイ方式の属性](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
 | 配置の条件（Placement Constraints） | 動かせるデバイスの条件 | Profile の値に対する条件式 | [配置の条件の属性](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes) |
 | 指示書（ApplicationDeployment） | 指示書 | 1 つのデプロイのあるべき状態 | [指示書の YAML 定義](https://docs.margo.org/specification/margo-management-interface/desired-state/#applicationdeployment-yaml-definition) |
-| 指示書一覧（State Manifest） | 指示書の一覧 | デバイスごとの指示書の一覧とバージョン番号（`manifestVersion`） | [指示書一覧のエンドポイント](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
+| 指示書一覧（State Manifest） | 指示書の一覧 | 管理クライアントごとの指示書の一覧とバージョン番号（`manifestVersion`） | [指示書一覧のエンドポイント](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
 | デプロイ状況（Deployment Status） | 状態報告 | デバイスが報告する、指示書ごとの状態 | [デプロイ状況](https://docs.margo.org/specification/margo-management-interface/deployment-status/) |
-| ワークロードの置き場所（Workload Target） | デバイス | アプリを動かす場所。配下の機器は `gw-01/sensor-a` のように表します | [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| アプリの配置先（Workload Target） | デバイス、配下の機器、デプロイ先 | アプリを動かす場所。ID は `workloadTargetId` で、配下の機器は `gw-01/sensor-a` のように表します | [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)、[see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| デプロイ技術の仕様（Deployment Technology Specification） | — | Compose や Helm など、アプリの入れ方ごとの決まりをまとめた、本体とは別の仕様 | [Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry) |
 | 管理サーバー（Workload Fleet Manager） | 管理サーバー | デバイスにアプリを配り、状態を集める管理側。このデモでは Margo Gateway | [Margo の認証・認可フレームワーク](https://docs.margo.org/specification/identity/identity-framework/) |
-| 管理クライアント（Workload Fleet Manager Client） | Margo 管理クライアント | デバイスの中で管理サーバーと話し、アプリを入れて結果を報告するソフト | [デバイスの要件](https://docs.margo.org/specification/margo-devices/device-requirements/) |
-| ワークロード管理 API（Workload Management API） | — | 管理サーバーとデバイスの間で指示書と状態報告をやり取りする API | [ワークロード管理 API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3) |
+| 管理クライアント（Workload Fleet Manager Client） | Margo 管理クライアント | デバイスの中で管理サーバーと話し、アプリを入れて結果を報告するソフト | [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/) |
+| ワークロード管理 API（Workload Management API） | — | 管理サーバーとデバイスの間で指示書と状態報告をやり取りする API | [ワークロード管理 API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4) |
 | 証明書発行サービス（Margo Identity Service） | — | 証明書を発行し、トラストバンドルを配る役 | [トラストバンドルと発見](https://docs.margo.org/specification/identity/trust-bundle-and-discovery/) |
 | 身元証明書（SPIFFE Verifiable Identity Document） | 身元証明書 | SPIFFE ID を持つ X.509 証明書 | [身元証明書の仕様](https://docs.margo.org/specification/identity/svids/) |
 | 証明書の発行申請（Certificate Signing Request） | 証明書の発行申請 | デバイスが自分で作った鍵に証明書を出してもらうための申請 | [証明書の受け取り方](https://docs.margo.org/specification/identity/credential-provisioning/#acquisition-modes) |

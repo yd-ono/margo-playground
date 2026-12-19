@@ -109,7 +109,7 @@ function shell(content) {
           <rh-icon set="ui" icon=${n.icon}></rh-icon><span>${n.label}</span>
           ${n.count && overviewData ? html`<span class="count">${overviewData[n.count] ?? 0}</span>` : nothing}
         </a>`)}
-      <div class="nav-foot">Margo pre-draft · ${tr('ワークロード管理 API', 'Workload Management API')} 1.0.0-rc.3</div>
+      <div class="nav-foot">Margo Preview Release 4 · ${tr('ワークロード管理 API', 'Workload Management API')} 1.0.0-rc.4</div>
     </nav>
     <main class="content" id="main">${content}</main>`;
 }

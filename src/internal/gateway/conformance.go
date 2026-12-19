@@ -19,6 +19,7 @@ import (
 
 	"github.com/margo-demo/margo/pkg/margo"
 	"github.com/margo-demo/margo/pkg/spiffe"
+	"gopkg.in/yaml.v3"
 )
 
 func x509Parse(der []byte) (*x509.Certificate, error) { return x509.ParseCertificate(der) }
@@ -223,10 +224,10 @@ func (g *Gateway) RunConformance() []CheckResult {
 	})
 
 	// ---- Profiles --------------------------------------------------------------------
-	profile := `{"characteristics":[{"key":"margo.org/nameplate","properties":{"vendor":"Probe","modelNumber":"P-1","serialNumber":"S-1"}},` +
+	profile := `{"characteristics":[{"key":"margo.org/deployment/compose","properties":{}},` +
 		`{"key":"margo.org/resource/cpu","properties":{"cpus":[{"cores":4,"architecture":"amd64"}]}},` +
-		`{"key":"margo.org/resource/memory","properties":{"available":8}},{"key":"margo.org/services","properties":{"otelCollector":true}},` +
-		`{"key":"margo.org/deployment/compose","properties":{}}]}`
+		`{"key":"margo.org/resource/memory","properties":{"available":8}},{"key":"margo.org/resource/storage","properties":{"available":32}},` +
+		`{"key":"margo.org/interfaces","properties":{"interfaces":[{"type":"ethernet"}]}}]}`
 	p.check("prof-1", "Profile", "PUT profile creates the workload target (201 Created)", "profiles §Response Codes", func() (bool, string) {
 		r, _ := p.do(cl, "PUT", "/api/v1/profile/probe-gw", []byte(profile), nil)
 		return ok(r != nil && r.status == 201, "status %v", statusOf(r))
@@ -250,19 +251,23 @@ func (g *Gateway) RunConformance() []CheckResult {
 		return ok(r != nil && r.status == 200, "status %v", statusOf(r))
 	})
 	p.check("prof-6", "Profile", "A child profile without a registered parent gets 404 gateway-not-found", "profiles §See-thru gateways", func() (bool, string) {
-		r, _ := p.do(cl, "PUT", "/api/v1/profile/unknown-gw/child-1", []byte(profile), nil)
+		r, _ := p.do(cl, "PUT", "/api/v1/profile/unknown-gw%2Fchild-1", []byte(profile), nil)
 		return ok(r != nil && r.status == 404 && problemType(r.body) == "gateway-not-found", "status %v type %s", statusOf(r), problemTypeOf(r))
 	})
-	p.check("prof-7", "Profile", "See-thru gateway: parent first, then child gw/child (201)", "profiles §How a see-thru gateway reports profiles", func() (bool, string) {
-		r, _ := p.do(cl, "PUT", "/api/v1/profile/probe-gw/probe-child", []byte(profile), nil)
-		return ok(r != nil && r.status == 201, "status %v", statusOf(r))
+	p.check("prof-7", "Profile", "See-thru gateway: parent first, then child sent as gw%2Fchild (201) and percent-decoded to gw/child", "profiles §Route Parameters; §How a see-thru gateway reports profiles", func() (bool, string) {
+		r, _ := p.do(cl, "PUT", "/api/v1/profile/probe-gw%2Fprobe-child", []byte(profile), nil)
+		g.Store.RLock()
+		t, decoded := g.Store.S.Targets[TargetKey(cid, "probe-gw/probe-child")]
+		decoded = decoded && t.WorkloadTargetID == "probe-gw/probe-child" && t.Parent == "probe-gw"
+		g.Store.RUnlock()
+		return ok(r != nil && r.status == 201 && decoded, "status %v, registered as probe-gw/probe-child: %v", statusOf(r), decoded)
 	})
 	p.check("prof-8", "Profile", "Invalid workloadTargetId characters are rejected", "profiles 'MUST include only unreserved characters'", func() (bool, string) {
 		r, _ := p.do(cl, "PUT", "/api/v1/profile/bad%20id", []byte(profile), nil)
 		return ok(r != nil && r.status == 400, "status %v", statusOf(r))
 	})
 	p.check("map-1", "Profile", "Profile mapping PUT/DELETE (informative intent)", "profile-mapping", func() (bool, string) {
-		body := `{"vendor":{"key":"margo.org/nameplate","property":"$.vendor","type":"string"},"cpuCores":{"key":"margo.org/resource/cpu","property":"$.cpus[*].cores"}}`
+		body := `{"memory":{"key":"margo.org/resource/memory","property":"$.available","type":"number"},"cpuCores":{"key":"margo.org/resource/cpu","property":"$.cpus[*].cores"}}`
 		r1, _ := p.do(cl, "PUT", "/api/v1/profile/mapping/probe-gw", []byte(body), nil)
 		r2, _ := p.do(cl, "DELETE", "/api/v1/profile/mapping/probe-gw", nil, nil)
 		r3, _ := p.do(cl, "PUT", "/api/v1/profile/mapping/nope", []byte(body), nil)
@@ -306,14 +311,14 @@ func (g *Gateway) RunConformance() []CheckResult {
 
 	// synthetic deployment to the probe target
 	depID := newUUID()
-	doc := &margo.ApplicationDeployment{ID: depID, Metadata: margo.DeploymentMetadata{Name: "probe-app", Namespace: "margo", DeviceID: "probe-gw"},
+	doc := &margo.ApplicationDeployment{ID: depID, Metadata: margo.DeploymentMetadata{Name: "probe-app", Namespace: "margo", WorkloadTargetID: "probe-gw"},
 		Spec: margo.ApplicationDeploymentSpec{ApplicationID: "probe-app", DeploymentProfile: margo.DeploymentProfileRef{Key: margo.DeploymentKeyCompose,
 			Components: []margo.Component{{Name: "web", Properties: margo.ComponentProperties{Repository: "oci://example/probe", Revision: "1.0.0"}},
 				{Name: "db", Properties: margo.ComponentProperties{Repository: "oci://example/probe-db", Revision: "1.0.0"}}}}}}
 	y, d, _ := renderDoc(doc)
 	g.blobs.Put(d, []byte(y))
 	g.Store.Lock()
-	g.Store.S.Deployments[depID] = &DeploymentRecord{ID: depID, ClientID: cid, DeviceID: "probe-gw", AppID: "probe-app", Doc: doc, YAML: y, Digest: d,
+	g.Store.S.Deployments[depID] = &DeploymentRecord{ID: depID, ClientID: cid, WorkloadTargetID: "probe-gw", AppID: "probe-app", Doc: doc, YAML: y, Digest: d,
 		Digests: []string{d}, Phase: "active", CreatedAt: time.Now(), UpdatedAt: time.Now(), Revision: 1}
 	g.recomputeManifestLocked(cid)
 	g.Store.Unlock()
@@ -332,6 +337,16 @@ func (g *Gateway) RunConformance() []CheckResult {
 		r, _ := p.do(cl, "GET", man.Deployments[0].URL, nil, nil)
 		return ok(r.status == 200 && margo.Digest(r.body) == man.Deployments[0].Digest && r.hdr.Get("ETag") == `"`+man.Deployments[0].Digest+`"` &&
 			r.hdr.Get("Cache-Control") == "private, max-age=31536000, immutable" && r.hdr.Get("Content-Type") == "application/yaml", "digest verified")
+	})
+	p.check("ds-12", "Desired state", "ApplicationDeployment names its Workload Target in metadata.workloadTargetId, exactly as the profile route (percent-decoded)", "desired-state §Metadata Attributes; profiles §Route Parameters", func() (bool, string) {
+		if len(man.Deployments) == 0 {
+			return false, "no deployment"
+		}
+		r, _ := p.do(cl, "GET", man.Deployments[0].URL, nil, nil)
+		var ad margo.ApplicationDeployment
+		_ = yaml.Unmarshal(r.body, &ad)
+		return ok(r.status == 200 && ad.Metadata.WorkloadTargetID == "probe-gw" && !strings.Contains(string(r.body), "deviceId"),
+			"metadata.workloadTargetId = %q", ad.Metadata.WorkloadTargetID)
 	})
 	p.check("ds-8", "Desired state", "Unknown digest returns 404 deployment-not-found", "problem-types#deployment-not-found", func() (bool, string) {
 		r, _ := p.do(cl, "GET", "/api/v1/deployments/"+depID+"/sha256:"+strings.Repeat("0", 64), nil, nil)
@@ -371,7 +386,7 @@ func (g *Gateway) RunConformance() []CheckResult {
 
 	// ---- Status ------------------------------------------------------------------------
 	st := func(state string, comps ...string) []byte {
-		s := margo.DeploymentStatusManifest{DeploymentID: depID, DeviceID: "probe-gw", AdoptedManifestVersion: man.ManifestVersion,
+		s := margo.DeploymentStatusManifest{DeploymentID: depID, WorkloadTargetID: "probe-gw", AdoptedManifestVersion: man.ManifestVersion,
 			Status: margo.OverallStatus{State: state}}
 		for _, c := range comps {
 			s.Components = append(s.Components, margo.ComponentStatus{Name: c, State: state})
@@ -404,6 +419,14 @@ func (g *Gateway) RunConformance() []CheckResult {
 		r, _ := p.do(cl, "POST", "/api/v1/deployments/"+depID+"/status", b, nil)
 		return ok(statusOf(r) == 422, "status %v", statusOf(r))
 	})
+	p.check("st-7", "Deployment status", "workloadTargetId is required in a status report (422 when missing)", "deployment-status §Request Body Attributes", func() (bool, string) {
+		var m map[string]interface{}
+		_ = json.Unmarshal(st("installed", "web", "db"), &m)
+		delete(m, "workloadTargetId")
+		b, _ := json.Marshal(m)
+		r, _ := p.do(cl, "POST", "/api/v1/deployments/"+depID+"/status", b, nil)
+		return ok(statusOf(r) == 422 && problemType(r.body) == "semantic-error", "status %v", statusOf(r))
+	})
 	p.check("st-6", "Deployment status", "Overall state reflects the most severe component state", "deployment-status precedence failed>removing>installing>pending>removed>installed", func() (bool, string) {
 		a := margo.AggregateState([]string{"installed", "installing", "pending"})
 		b := margo.AggregateState([]string{"installed", "failed", "removing"})
@@ -419,10 +442,10 @@ func (g *Gateway) RunConformance() []CheckResult {
 		return ok(m.ManifestVersion > man.ManifestVersion && len(m.Deployments) == 0 && m.Bundle == nil,
 			"manifestVersion %d, deployments %d, bundle null", m.ManifestVersion, len(m.Deployments))
 	})
-	p.check("prof-9", "Profile", "DELETE child profile 204; unknown target 404 device-not-found", "profiles §Response Codes", func() (bool, string) {
-		r1, _ := p.do(cl, "DELETE", "/api/v1/profile/probe-gw/probe-child", nil, nil)
+	p.check("prof-9", "Profile", "DELETE child profile (gw%2Fchild) 204; unknown target 404 workload-target-not-found", "profiles §Response Codes; problem-types#workload-target-not-found", func() (bool, string) {
+		r1, _ := p.do(cl, "DELETE", "/api/v1/profile/probe-gw%2Fprobe-child", nil, nil)
 		r2, _ := p.do(cl, "DELETE", "/api/v1/profile/does-not-exist", nil, nil)
-		return ok(statusOf(r1) == 204 && statusOf(r2) == 404 && problemType(r2.body) == "device-not-found", "%v / %v", statusOf(r1), statusOf(r2))
+		return ok(statusOf(r1) == 204 && statusOf(r2) == 404 && problemType(r2.body) == "workload-target-not-found", "%v / %v (%s)", statusOf(r1), statusOf(r2), problemTypeOf(r2))
 	})
 
 	// ---- Retry semantics & authorization lifecycle ----------------------------------------------

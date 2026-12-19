@@ -123,7 +123,7 @@ firewalld の `libvirt` ゾーンで、必要なポートが閉じています�
 
 原因は 2 つ考えられます。登録申請が承認されていないか、flightctl エージェントがデバイス情報をまだ報告していないかです。
 
-まず、「デバイス」画面の「登録申請」で「承認」してあるかを確かめます。
+まず、「デバイス」画面の「承認待ちの登録申請」で「承認」してあるかを確かめます。
 承認済みなら、ターミナルの「flightctl エージェントのログ」でエージェントの様子を見ます。
 さらに、`tools/fctl-api.sh GET /api/v1/devices/<名前>` で、`status.systemInfo` が届いているかを確かめてください。
 
@@ -275,6 +275,18 @@ VM の準備（cloud-init）が終わっていないか、メーカーを信頼�
 
 予約を取り消して、別の名前で受け入れ直してください。
 
+### コンテナデバイスを追加しても「停止中」のまま動かない
+
+追加したコンテナデバイスが起動の直後に止まります（`sudo podman ps -a` で `margo-ztp-NN` が `Exited (255)`、ログは空）。
+コンテナデバイスは中で systemd を動かすので、1 台あたりホストの root ユーザーの inotify インスタンスを 15 個ほど使います。
+上限（`fs.inotify.max_user_instances`、既定は 128）を使い切ると、systemd が起動できません。
+同じ理由で、UI からの追加や削除の依頼を受け取る `margo-container-devices.path` が `failed` になることもあります。
+
+`deploy/container-devices.sh add` は、この状態を検出すると理由を表示して止まります。
+使っていないコンテナデバイスを削除するか、ホストの管理者に上限を上げてもらってください。
+そのあと `deploy/container-devices.sh restore` で止まったデバイスを起動し直します。
+UI からの依頼が処理されないときは、`sudo systemctl reset-failed margo-container-devices.path` と `sudo systemctl start margo-container-devices.path` を実行します。
+
 ### 「シミュレーターに接続できません」と表示される
 
 デバイスシミュレーターのコンテナ `margo-device-sim` が動いていません。
@@ -313,7 +325,7 @@ VM の準備（cloud-init）が終わっていないか、メーカーを信頼�
 ### 拠点の更新時間帯が模擬デバイスに効かない
 
 これは想定どおりの動きです。
-模擬デバイスは、時間帯を運ぶ `client-config` 拡張を読みません。
+模擬デバイスが `client-config` 拡張から読むのは証明書の更新の指示だけで、時間帯は読みません。
 
 時間帯の効き目は、実機（Margo 管理クライアント）で確かめてください。
 

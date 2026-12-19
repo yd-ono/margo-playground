@@ -124,6 +124,15 @@ power_on() { # name
     --network "margo-edge-direct:ip=${EDGE_SUBNET_PREFIX}.${IPSUF}" \
     -v "margo-$n-storage:/var/lib/containers" -v "$DEVS/$n/factory:/usr/lib/margo-factory:ro" \
     "$IMG" >/dev/null
+  # systemd in the container stops at once (exit 255, no log) when the host has no inotify instance left
+  sleep 3
+  if [ "$(state_of "$n")" != running ]; then
+    echo "margo-$n stopped right after power-on (state: $(state_of "$n"))." >&2
+    echo "Each container device runs systemd and needs about 15 inotify instances of the host's root user" >&2
+    echo "(fs.inotify.max_user_instances is $(cat /proc/sys/fs/inotify/max_user_instances)). Remove a container device, or ask the host's" >&2
+    echo "administrator to raise the limit, then run: deploy/container-devices.sh restore" >&2
+    return 1
+  fi
   log "margo-$n powered on (${EDGE_SUBNET_PREFIX}.${IPSUF}, serial $SERIAL, $(mode) mode)"
 }
 
@@ -168,7 +177,7 @@ add() {
       log "WFM: serial $SERIAL claimed as $n"
     fi
     # 3. power on
-    power_on "$n"
+    power_on "$n" || { inventory; exit 1; }
   done
   inventory
   if $CLAIM; then log "the devices onboard themselves within a minute"
@@ -182,7 +191,7 @@ forget() { # name: remove the device's records in the WFM (client, claim)
   local cid; cid=$(gw_api GET /container-devices | python3 -c '
 import json, sys
 for d in json.load(sys.stdin)["devices"]:
-    if d["name"] == sys.argv[1] and d.get("phase") == "onboarded":
+    if d["name"] == sys.argv[1] and (d.get("onboarded") or d.get("phase") == "onboarded"):  # also a stopped device
         print(d.get("clientId") or "")
 ' "$n" 2>/dev/null || true)
   [ -n "$cid" ] && gw_api DELETE "/clients/$cid" >/dev/null 2>&1 && log "WFM: client $cid removed"

@@ -64,7 +64,7 @@ type Settings struct {
 
 type Config struct {
 	ClientID         string   `yaml:"clientId"`
-	DeviceID         string   `yaml:"deviceId"`
+	WorkloadTargetID string   `yaml:"workloadTargetId"`
 	Role             string   `yaml:"role"`
 	WFMURL           string   `yaml:"wfmUrl"`
 	DiscoveryURL     string   `yaml:"discoveryUrl"`
@@ -179,6 +179,10 @@ func (c *Client) loadConfig() error {
 		cfg.Settings.PollingIntervalSeconds = 15
 	}
 	adoptIdentity(&cfg)
+	if cfg.WorkloadTargetID == "" {
+		// the client's own Workload Target is named after the client unless configured
+		cfg.WorkloadTargetID = cfg.ClientID
+	}
 	c.cfg = cfg
 	c.cfgMtime = st.ModTime()
 	c.logf("configuration loaded: client=%s role=%s wfm=%s poll=%ds windows=%d downtime=%d", cfg.ClientID, cfg.Role, cfg.WFMURL,
@@ -191,7 +195,7 @@ func (c *Client) statePath() string { return filepath.Join(c.cfg.StateDir, "clie
 func (c *Client) loadState() {
 	c.state = Persisted{Deployments: map[string]*DepState{}, ProfileHash: map[string]string{}}
 	if b, err := os.ReadFile(c.statePath()); err == nil {
-		_ = json.Unmarshal(b, &c.state)
+		_ = json.Unmarshal(margo.UpgradeStoredJSON(b), &c.state)
 	}
 	if c.state.Deployments == nil {
 		c.state.Deployments = map[string]*DepState{}
@@ -852,7 +856,7 @@ func (c *Client) reconcile(m *margo.StateManifest, docs map[string][]byte) {
 		}
 		st.Doc, st.Digest, st.AdoptedVersion, st.Removing, st.AdoptedAt, st.Applied = &doc, d.Digest, m.ManifestVersion, false, time.Now(), false
 		st.LastReported = ""
-		if c.standalone() && prev != nil && !strings.Contains(prev.Metadata.DeviceID, "/") {
+		if c.standalone() && prev != nil && !strings.Contains(prev.Metadata.WorkloadTargetID, "/") {
 			go c.rt.retireComponents(st.ID, prev, &doc)
 		}
 		c.rt.Adopt(st)

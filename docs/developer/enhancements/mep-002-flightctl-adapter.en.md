@@ -59,7 +59,7 @@ The goals of this design proposal are:
 - On flightctl-mode devices, workloads run with the flightctl agent alone
 - The north side (UI, north API, catalog, meaning of deployment statuses) is the same in both modes
 - Margo's semantics (the kinds of states and how they are aggregated, `adoptedManifestVersion`, error codes, "delete when removed from the deployment instruction") are preserved ([Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes))
-- The Profile is built from flightctl's device status and can be used to evaluate placement constraints ([Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics))
+- The Profile is built from flightctl's device status and can be used to evaluate placement constraints ([Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/))
 - The flightctl source (`references/flightctl`) is not modified. The agent is tuned only through the device owner's configuration
 
 ### Non-goals
@@ -68,7 +68,7 @@ Because there is no longer a Margo client on the device, features that cannot wo
 
 One is child targets of a see-thru gateway. Deploying to children requires the Margo management client running on the device acting as the gateway.
 
-Another is the Extended downtime settings (polling interval, time windows, downtime, [specification](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)). The flightctl agent follows flightctl's update policy.
+Another is the Extended downtime settings (polling interval, time windows, downtime, [specification](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)). The flightctl agent follows flightctl's update policy.
 
 In addition, no Margo client identity certificate is issued to flightctl-mode devices, because the device's identity belongs to flightctl.
 
@@ -116,12 +116,13 @@ The table below lists, for each Margo characteristic, the flightctl information 
 
 | Margo characteristic | Source flightctl information |
 |---|---|
-| `margo.org/nameplate` | `biosVendor` (`Unknown` if absent), `productName`, `productSerial` (`productUuid` if absent, or the device name if that is also absent) |
+| `x-margo-demo/nameplate` (a Playground characteristic) | `biosVendor` (`Unknown` if absent), `productName`, `productSerial` (`productUuid` if absent, or the device name if that is also absent) |
 | `margo.org/resource/cpu` | `architecture` (`x86_64` → `amd64`, `aarch64` → `arm64`), the larger of `cpuCores` and `cpuProcessors` |
 | `margo.org/resource/memory` | `customInfo.margoMemoryAvailableGiB`, or `memoryTotalKb` if absent |
 | `margo.org/resource/storage` | `customInfo.margoStorageAvailableGiB` |
 | `margo.org/interfaces` | One ethernet interface if `netInterfaceDefault` is present |
-| `margo.org/services` | `otelCollector`: `true` if the flightctl app `margo-otel-collector` is `Running` |
+| `margo.org/peripherals` | An empty list (flightctl does not know them) |
+| `x-margo-demo/services` (a Playground characteristic) | `otelCollector`: `true` if the flightctl app `margo-otel-collector` is `Running` |
 | Compose deployment type | Always present (the agent installs with podman) |
 | Helm deployment type | Present only on devices labeled `margo.org/k8s=true` |
 

@@ -25,7 +25,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| `clientId`、`deviceId`、`role` | クライアント ID、ワークロードターゲット ID、`device` または `gateway`。ゼロタッチ登録の共通イメージでは `clientId` が空です（[アイデンティティ](#アイデンティティ)） |
+| `clientId`、`workloadTargetId`、`role` | クライアント ID、ワークロードターゲット ID、`device` または `gateway`。ゼロタッチ登録の共通イメージでは `clientId` が空です（[アイデンティティ](#アイデンティティ)） |
 | `wfmUrl`、`discoveryUrl`、`trustDomain` | ワークロード管理 API（Workload Management API、`https://192.168.150.2:443`）、証明書発行サービス（Margo Identity Service）のディスカバリー文書、トラストドメイン |
 | `initialTrust`、`trustBundle` | 証明書発行サービスを検証する初期信頼アンカー、静的に与えるトラストバンドル |
 | `acquisitionMode`、`enrollmentUrl`、`enrollmentToken`、`csrPath`、`importChain` | 身元証明書の取得方法（[identity-and-trust.md](identity-and-trust.md)） |
@@ -72,7 +72,7 @@ flowchart TD
 
 デバイスの特性（[Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#route-and-http-methods)）は、内容が変わったときと 5 分ごとに報告します。ただし、空きメモリと空きストレージの小さな変動だけでは、すぐには報告しません。5 分ごとの報告に回します。この判定は `profileChanged` が、これらの値を除いたハッシュ `ProfileSig` で行います。
 
-指示書一覧（[State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)）のポーリングは、設定のポーリング間隔ごとに、ポーリング時間帯の中だけで行います。停止期間（[Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）のあいだは、管理サーバーと一切通信しません。
+指示書一覧（[State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)）のポーリングは、設定のポーリング間隔ごとに、ポーリング時間帯の中だけで行います。停止期間（[Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）のあいだは、管理サーバーと一切通信しません。
 
 ### 失敗時の扱い
 
@@ -153,7 +153,7 @@ sequenceDiagram
 
 `reconcile` が「何をするか」を決めるのに対し、「どうやるか」を受け持つのが `Runtime`（`runtime.go`、`standalone.go`）です。ワークロードの適用、観測、削除の 3 つの操作を持ちます。コンテナの観測には、ホストの podman API ソケット（`/run/podman/podman.sock`）を使います。
 
-`Adopt` は、まず自分宛てのデプロイかを見ます。自分宛てなら `hostCharacteristics()` で配置制約を評価し、満たさなければ `PLACEMENT_CONSTRAINTS_NOT_SATISFIED` を記録して終わります。満たせば `applyHost` を別のゴルーチンで実行します。子ターゲット宛て（`deviceId` に `/` を含む）なら、[see-thru ゲートウェイ](#see-thru-ゲートウェイ)の処理に進みます。
+`Adopt` は、まず自分宛てのデプロイかを見ます。自分宛てなら `hostCharacteristics()` で配置制約を評価し、満たさなければ `PLACEMENT_CONSTRAINTS_NOT_SATISFIED` を記録して終わります。満たせば `applyHost` を別のゴルーチンで実行します。子ターゲット宛て（`workloadTargetId` に `/` を含む）なら、[see-thru ゲートウェイ](#see-thru-ゲートウェイ)の処理に進みます。
 
 `Remove` は `removeHost` で削除します。子ターゲット宛てのデプロイは、子のプロジェクトを `podman-compose down` します。
 
@@ -175,9 +175,9 @@ standalone モードでは、クライアントがワークロードを自分で
 
 `applyHost` は、コンポーネントを宣言の順に 1 つずつ適用します。同じデプロイを同時に二重に実行しないように、`busy` で排他します。
 
-Compose（`margo.org/deployment/compose`）のコンポーネントは、まず `fetchCompose` でレジストリから Compose archive を取得します。`artifactType` とレイヤーの形式を確かめ、`gateway.ValidateComposeArchive` で検証します（[Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure)）。
+Compose（`margo.org/deployment/compose`）のコンポーネントは、まず `fetchCompose` でレジストリから Compose archive を取得します。`artifactType` とレイヤーの形式を確かめ、`gateway.ValidateComposeArchive` で検証します（[Compose Archive Structure](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure)）。
 
-検証が通ったら、`/var/lib/margo/workloads/<id>/<comp>/` に展開します。`MARGO_DEPLOYMENT_ID`、`MARGO_COMPONENT`、`MARGO_APPLICATION_ID` とパラメーターを `.env` に書き、`podman-compose -p <プロジェクト> up -d` を実行します。新しいバージョンでは `--force-recreate` を付けます。`wait` が有効なら、動き出すか失敗するまで待ってから次のコンポーネントに進みます（[wait の意味](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose)）。
+検証が通ったら、`/var/lib/margo/workloads/<id>/<comp>/` に展開します。`MARGO_DEPLOYMENT_ID`、`MARGO_COMPONENT`、`MARGO_APPLICATION_ID` とパラメーターを `.env` に書き、`podman-compose -p <プロジェクト> up -d` を実行します。新しいバージョンでは `--force-recreate` を付けます。`wait` が有効なら、動き出すか失敗するまで待ってから次のコンポーネントに進みます（[wait の意味](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling)）。
 
 Helm（`margo.org/deployment/helm`）のコンポーネントは、`KUBECONFIG` がなければ失敗にします。パラメーターをドット区切りのパスで `values.json` にまとめ、次のコマンドを実行します。
 
@@ -209,15 +209,15 @@ Compose では `podman-compose down` を実行したあと、プロジェクト�
 
 ```mermaid
 flowchart LR
-    wfm["管理サーバー"] -- "子宛てのデプロイ<br/>deviceId = gw-01/child-a" --> gw["gw-01<br/>管理クライアント（role: gateway）"]
+    wfm["管理サーバー"] -- "子宛てのデプロイ<br/>workloadTargetId = gw-01/child-a" --> gw["gw-01<br/>管理クライアント（role: gateway）"]
     gw -- "代わりに適用" --> ca["child-a"]
     gw -- "代わりに適用" --> cb["child-b"]
     gw -- "Profile：自分、gw-01/child-a、gw-01/child-b" --> wfm
 ```
 
-管理サーバーから見ると、子は `gw-01/child-a` のような名前のターゲットとして見えます。プロファイルは、まずゲートウェイ自身、続いて `<gateway>/<child>` の順に報告します。ゲートウェイ自身のプロファイルは、`gatewayHostsWorkloads` が偽なら空の特性になります。
+管理サーバーから見ると、子は `gw-01/child-a` のような名前のターゲットとして見えます。プロファイルは、まずゲートウェイ自身、続いて `<gateway>/<child>` の順に報告します。子の ID を URL に書くときは、`margo.TargetRouteParam` で `/` を `%2F` にします（[Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters)）。状態報告の `workloadTargetId` には、子の ID をそのまま（`gw-01/child-a`）入れます。ゲートウェイ自身のプロファイルは、`gatewayHostsWorkloads` が偽なら空の特性になります。
 
-子宛ての `deviceId` が `<gateway>/*` のときは、自律配置です。配置制約を満たし、到達できる最初の子をゲートウェイが選びます。該当する子がなければ `NO_ELIGIBLE_CHILD` です。子に配れるのは Compose だけで、それ以外の方式は `UNSUPPORTED_TECHNOLOGY` になります。子のワークロードは `/var/lib/margo/children/<child>/<id>/<comp>/` に展開し、プロジェクト名を `child-<child>-<id>-<comp>` にします。
+子宛ての `workloadTargetId` が `<gateway>/*` のときは、自律配置です。配置制約を満たし、到達できる最初の子をゲートウェイが選びます。該当する子がなければ `NO_ELIGIBLE_CHILD` です。子に配れるのは Compose だけで、それ以外の方式は `UNSUPPORTED_TECHNOLOGY` になります。子のワークロードは `/var/lib/margo/children/<child>/<id>/<comp>/` に展開し、プロジェクト名を `child-<child>-<id>-<comp>` にします。
 
 ゲートウェイが自分で生成するエラーには、仕様で予約された番号を使います（`pkg/margo/types.go`）。
 
@@ -225,7 +225,7 @@ flowchart LR
 - `102`（`ErrCodeChildUnreachable`）は、子が到達不能（`reachable: false`）のときに使います。
 - `103`（`ErrCodeAutonomousNotSupported`）は、自律配置に対応しないときの番号です。定数は定義していますが、このクライアントは自律配置に対応しているので使いません。
 
-これらのエラーの `source` は、ゲートウェイのデバイス ID です。一方、コンポーネントのエラーの `source` はコンポーネント名です。
+これらのエラーの `source` は、ゲートウェイの `workloadTargetId` です。一方、コンポーネントのエラーの `source` はコンポーネント名です。
 
 ## アイデンティティ
 
@@ -237,7 +237,7 @@ flowchart LR
 
 3 つ目は、standalone モードの独自拡張であるゼロタッチ登録です（[zero-touch-and-fleet.md](zero-touch-and-fleet.md#ゼロタッチ登録)）。初回で登録トークンがなく、`idevidCert` があるときに使います。メーカーの出荷時証明書（Initial Device Identifier。メーカーが工場で入れる証明書）を TLS のクライアント証明書として提示し、トークンなしで発行申請を送ります。
 
-ゼロタッチ登録の流れでは、いくつかの関数が協力します。`initialTrustClient` は、有効な身元証明書がなければ出荷時証明書を提示します。`clientId` が空なら、`adoptIdentity` が受け取った身元証明書の SPIFFE ID から `clientId` と `deviceId` を決めます。これは設定を読み込むときにも行います。
+ゼロタッチ登録の流れでは、いくつかの関数が協力します。`initialTrustClient` は、有効な身元証明書がなければ出荷時証明書を提示します。`clientId` が空なら、`adoptIdentity` が受け取った身元証明書の SPIFFE ID から `clientId` と `workloadTargetId` を決めます。これは設定を読み込むときにも行います。
 
 登録が終わるまで、`Run` は 10 秒ごとに登録をやり直し、ワークロード管理 API には進みません。役割は、拡張 `client-config` の `role` で上書きします（`applyExt`）。2 回目からの更新は、通常の enrolled と同じく身元証明書で行います。
 
@@ -247,7 +247,7 @@ flowchart LR
 
 ## プロファイル
 
-`profile.go` は、デバイスの特性を集めて `PUT /api/v1/profile/{id}` で報告します。集めるのは、CPU、メモリ、ストレージ、アーキテクチャ、ネットワークインターフェース、周辺機器、collector と Helm の有無です。消えた子のプロファイルは `DELETE` します。
+`profile.go` は、デバイスの特性を集めて `PUT /api/v1/profile/{workloadTargetId}` で報告します。集めるのは、対応するデプロイ技術（Compose、Helm）のキーと、その 2 つの仕様が求める CPU、メモリ、ストレージ、周辺機器、ネットワークインターフェースです。周辺機器は、無くても空の一覧で報告します。銘板（`x-margo-demo/nameplate`）と collector の有無（`x-margo-demo/services`）は、この Playground 独自の特性です。消えた子のプロファイルは `DELETE` します。
 
 デバイス自身のプロファイルには、ベンダー拡張 `x-margo-demo-extensions.host` として、OS、カーネル、ホスト名、アドレス、モードを入れます（`hostExtension`）。これは UI の表示と SSH ターミナルの接続先に使うもので、配置の判定には使いません。
 

@@ -110,6 +110,18 @@ func (f *Flightctl) GetDevice(name string) (map[string]interface{}, error) {
 	return d, err
 }
 
+// LastSeen returns when flightctl last heard from the device's agent. The Device
+// resource does not carry it (status.lastSeen is not returned by the flightctl
+// API); it has its own endpoint, which answers 204 while the device has not
+// reported yet.
+func (f *Flightctl) LastSeen(name string) (string, error) {
+	var l struct {
+		LastSeen string `json:"lastSeen"`
+	}
+	err := f.Do(http.MethodGet, "/devices/"+name+"/lastseen", nil, &l)
+	return l.LastSeen, err
+}
+
 func (f *Flightctl) Approve(er string, labels map[string]string) error {
 	return f.Do(http.MethodPut, "/enrollmentrequests/"+er+"/approval",
 		map[string]interface{}{"approved": true, "labels": labels}, nil)

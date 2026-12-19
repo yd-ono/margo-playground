@@ -79,13 +79,14 @@ API で許可するときは、`POST /wfm/v1/clients/{id}/observability` に本�
 仕様が決めている既定の計測項目は、[Workload Observability Default Telemetry](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#workload-observability-default-telemetry) にあります。
 
 Kubernetes のデバイスでは、アプリのメトリクスにラベルが自動で付きます。
-`k8sattributes` によって、`k8s_namespace_name`、`k8s_pod_name`、`k8s_deployment_name` などが加わります（[Kubernetes Attributes Processor](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes-attributes-processor)）。
+`k8sattributes` によって、`k8s_namespace_name`、`k8s_pod_name`、`k8s_deployment_name` などが加わります（[Kubernetes Attributes Processor](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-attributes-processor)）。
 これで、どの Pod のメトリクスかを見分けられます。
 
 ## 報告されたコレクター情報
 
 画面の「報告されたコレクター情報」には、各デバイスにコレクターがあるかどうかが表示されます。
-これは、デバイスが Profile の `margo.org/services.otelCollector` で報告した値です（[Services](https://docs.margo.org/specification/margo-management-interface/profiles/#services)）。
+これは、デバイスが Profile の特性 `x-margo-demo/services` の `otelCollector` で報告した値です。
+この特性は、この Playground が独自に決めたものです。仕様は、アプリを動かす配置先に OpenTelemetry コレクターがあることを求めていますが、それを Profile で報告する項目は決めていません（[Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)）。
 
 値の決め方は、モードによって違います。
 standalone モードでは、デバイスのクライアントが、コレクターに届くかどうかを確かめて決めます。

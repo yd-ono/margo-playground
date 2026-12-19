@@ -123,7 +123,7 @@ Click "Reinstate" in the device details to restore it.
 
 There are two possible causes: the enrollment request has not been approved, or the flightctl agent has not reported device information yet.
 
-First, check on the "Devices" screen whether the request under "Request" has been "Approve"d.
+First, check on the "Devices" screen whether the request under "Pending enrollment requests" has been approved with "Approve".
 If it has, look at the agent with "flightctl agent logs" in the terminal.
 Then check with `tools/fctl-api.sh GET /api/v1/devices/<name>` whether `status.systemInfo` has arrived.
 
@@ -275,6 +275,18 @@ Another device is already using the name you claimed. Within the management serv
 
 Remove the claim and claim the device again with another name.
 
+### An added container device stays "stopped"
+
+The container device stops right after it is powered on (`sudo podman ps -a` shows `margo-ztp-NN` as `Exited (255)`, with an empty log).
+A container device runs systemd, so each one uses about 15 inotify instances of the host's root user.
+When the limit (`fs.inotify.max_user_instances`, 128 by default) is used up, systemd cannot start.
+For the same reason `margo-container-devices.path`, which receives the add and remove requests of the UI, can go to `failed`.
+
+`deploy/container-devices.sh add` detects this, prints the reason and stops.
+Remove a container device you do not use, or ask the host's administrator to raise the limit.
+Then power the stopped devices on again with `deploy/container-devices.sh restore`.
+When requests from the UI are not processed, run `sudo systemctl reset-failed margo-container-devices.path` and `sudo systemctl start margo-container-devices.path`.
+
 ### "Simulator not reachable." is shown
 
 The device simulator's container, `margo-device-sim`, is not running.
@@ -313,7 +325,7 @@ Check the devices' state and the "Update window per site".
 ### The site update window has no effect on simulated devices
 
 This is expected behavior.
-Simulated devices do not read the `client-config` extension that carries the time window.
+From the `client-config` extension, simulated devices read only the request to renew their certificate, not the time window.
 
 Check the effect of the time window with real devices (the Margo management client).
 

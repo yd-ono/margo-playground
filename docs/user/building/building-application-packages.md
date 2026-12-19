@@ -31,7 +31,7 @@ flowchart LR
   devc -->|"部品を取得"| rc
 ```
 
-図の番号の順に進みます。まず、部品（Compose Archive や Helm chart）をレジストリに push します（[Compose Component Registry](https://docs.margo.org/specification/applications/application-registry/#compose-component-registry)）。次に、`margo.yaml` とリソースをパッケージとして push します。このときのタグは `metadata.version` です（[Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)）。
+図の番号の順に進みます。まず、部品（Compose Archive や Helm chart）をレジストリに push します（[Compose Component Registry](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-component-registry)）。次に、`margo.yaml` とリソースをパッケージとして push します。このときのタグは `metadata.version` です（[Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)）。
 
 続いて、管理サーバーのカタログに登録します。管理サーバーはパッケージを取得して検証します（[Retrieving an Application Package](https://docs.margo.org/specification/applications/application-registry/#retrieving-an-application-package)）。最後に、UI のウィザードか北向き REST でデプロイします（[デプロイ](../references/north-api.md#デプロイ)）。
 
@@ -156,7 +156,7 @@ deploymentProfiles:
             values: [0.5]
 ```
 
-1 つの式は、`key`、`property`、`operator`、`values` の 4 つでできています。`key` はデバイスの特性（Profile）のキー（`margo.org/resource/cpu` など）で、`property` はその値の中を指す JSON Pointer です。つまり 2 つ目の式は、「`margo.org/resource/memory` の `/available` が 0.5 以上（`GtEq`）」と読みます。使えるキーは、仕様の [Profiles の Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics) にあります。
+1 つの式は、`key`、`property`、`operator`、`values` の 4 つでできています。`key` はデバイスの特性（Profile）のキー（`margo.org/resource/cpu` など）で、`property` はその値の中を指す JSON Pointer です。つまり 2 つ目の式は、「`margo.org/resource/memory` の `/available` が 0.5 以上（`GtEq`）」と読みます。使えるキーは、デプロイ技術ごとの仕様にあります（[Compose Profile Characteristics](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md)、[Helm Profile Characteristics](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md)）。どちらも CPU、メモリ、ストレージ、周辺機器、インタフェースを定めています。
 
 式の組み合わせ方には決まりがあります。`placementConstraints` の各要素（ルールセット）同士は OR、ルールセットの中の `matchExpressions` は AND で評価します。上の例はルールセットが 1 つだけなので、2 つの式を両方満たす必要があります。
 
@@ -273,15 +273,15 @@ services:
 
 最後に、OTLP の送り先をアプリに書き込まないでください。送り先は、デバイスの所有者が環境変数（`HTTP_OTEL_EXPORTER_OTLP_ENDPOINT` など）で渡します。
 
-部品は、Compose Archive（1 レイヤーの tar.gz で、最上位に部品名のディレクトリを置いたもの）として公開します。`margo-gateway push-compose` が、この形式どおりに作ります。デバイスは展開の前にダイジェストを検証し、パスやリンクの安全性も確かめます（[Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure)、[Security Constraints](https://docs.margo.org/specification/applications/application-registry/#security-constraints)）。
+部品は、Compose Archive（1 レイヤーの tar.gz で、最上位に部品名のディレクトリを置いたもの）として公開します。`margo-gateway push-compose` が、この形式どおりに作ります。デバイスは展開の前にダイジェストを検証し、パスやリンクの安全性も確かめます（[Compose Archive Structure](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure)、[Security Constraints](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#security-constraints)）。
 
-`wait: true` の部品は、起動を待ってから次の部品に進みます（[Reconciliation and wait Semantics for Compose](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose)）。Line Monitor で、キャッシュの `monitor-db` を先に、ダッシュボードの `monitor-web` を後に並べているのはこのためです。
+`wait: true` の部品は、起動を待ってから次の部品に進みます（[Application Description Property Handling（Compose）](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling)）。Line Monitor で、キャッシュの `monitor-db` を先に、ダッシュボードの `monitor-web` を後に並べているのはこのためです。
 
 ## Helm chart を作る
 
 Helm chart は Chart API v2 で作ります。パラメーターは、values（`settings.*` など）で受け取ります。
 
-Margo のデバイスで使えない Helm の機能もあります。hooks、`lookup`、CRD は使わないでください（[Helm Exceptions](https://docs.margo.org/specification/applications/application-description/#helm-exceptions)）。OTLP の変数は、`margo-` で始まる名前空間の Pod に自動で注入されるので、chart に書く必要はありません。
+Margo のデバイスで使えない Helm の機能もあります。hooks、`lookup`、CRD は使わないでください（[Special Constraints（Helm）](https://github.com/margo/deployment-specification-helm/blob/pre-draft/README.md#special-constraints)）。OTLP の変数は、`margo-` で始まる名前空間の Pod に自動で注入されるので、chart に書く必要はありません。
 
 standalone モードでは、デバイスが次のように chart を導入します。`wait` が `true` のときは、`--wait --timeout <timeout>` も付けます。
 
@@ -290,7 +290,7 @@ helm upgrade --install m-<デプロイ ID の先頭 8 文字>-<部品名> oci://
   -n margo-<デプロイ ID の先頭 8 文字> --create-namespace -f values.json
 ```
 
-Helm を使うデバイスの要件は、仕様の [Helm-enabled Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/#helm-enabled-device-requirements) を参照してください。
+Helm を使うデバイスの要件は、仕様の [Workload Target Requirements Supplemental Material（Helm）](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-workload-targets/workload-target-requirements.md) を参照してください。
 
 ## 公開する
 

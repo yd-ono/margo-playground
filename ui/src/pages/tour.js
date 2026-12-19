@@ -70,7 +70,7 @@ const SECTIONS = () => [
   { t: tr('ユーザーストーリー：ほかの登場人物', 'User story: the other personas'), icon: 'users', items: [
     { id: 'us-dev', t: tr('アプリ開発者：一度作ればどこでも動く', 'App developer: build once'), d: tr('margo.yaml と部品をレジストリに公開すれば、どの Margo 対応デバイスにも配れます。', 'Publish once, deploy to any compliant device.'), href: '#/registry', ref: 'application-registry' },
     { id: 'us-oem', t: tr('デバイスメーカー：一度作ればどの管理ソフトでも', 'Device manufacturer: build once'), d: tr('工場で出荷時証明書と共通の出荷イメージを入れたデバイスが、電源を入れるだけで登録されます（deploy/70-ztp-device.sh）。', 'Factory certificate + generic image: the device onboards itself.'), href: '#/onboarding', ref: 'credential-provisioning' },
-    { id: 'us-fms', t: tr('フリート管理ソフトのベンダー：どのアプリ・デバイスも管理', 'Fleet manager vendor'), d: tr('既存のソフト（flightctl）を Margo に準拠させる構成（flightctl モード）と、43 項目の準拠テストで確かめられます。', 'flightctl mode and the 43 conformance checks.'), href: '#/conformance', ref: 'management-interface' },
+    { id: 'us-fms', t: tr('フリート管理ソフトのベンダー：どのアプリ・デバイスも管理', 'Fleet manager vendor'), d: tr('既存のソフト（flightctl）を Margo に準拠させる構成（flightctl モード）と、45 項目の準拠テストで確かめられます。', 'flightctl mode and the 45 conformance checks.'), href: '#/conformance', ref: 'management-interface' },
     { id: 'us-si', t: tr('システムインテグレーター：再利用できる配置パターン', 'System integrator: reusable patterns'), d: tr('ポリシーを「デプロイパターン」として書き出し、別の工場の管理サーバーで読み込めます。', 'Export a policy as a deployment pattern and import it elsewhere.'), href: '#/fleet', ref: STORY },
     { id: 'us-mb', t: tr('機械メーカー：機械と一緒にアプリを届ける', 'Machine builder: ship apps with the machine'), d: tr('機械に組み込んだデバイスがゼロタッチで登録され、その機械用のポリシー（ラベルで指定）でアプリが自動で入ります。', 'The machine\'s device onboards zero-touch; a label-based policy installs its apps.'), href: '#/onboarding', ref: STORY },
   ] },
@@ -94,10 +94,10 @@ const SECTIONS = () => [
     { id: 'codes', t: tr('エラーと予約コード 101 / 102 / 103', 'Errors & reserved codes'), d: tr('gw-01 配下の機器を「到達不能」にしてデプロイすると、コード 102 が報告されます。条件を満たさないデバイスに強制デプロイすると、デバイス側で拒否されます。', 'Make a gw-01 child unreachable to get 102.'), href: '#/devices/gw-01', ref: 'deployment-status §reserved codes' },
   ] },
   { t: tr('デバイスとプロファイル', 'Devices & profiles'), icon: 'server-stack', items: [
-    { id: 'profile', t: tr('デバイスの能力の報告（プロファイル）', 'Device profile reporting'), d: tr('デバイスが、対応する方式・CPU・メモリ・周辺機器などを報告します。一覧表示と JSON を切り替えられます。', 'Visual and JSON views.'), href: '#/devices/edge-01', ref: 'profiles' },
-    { id: 'gateway', t: tr('ゲートウェイ型デバイス（配下の機器へのデプロイ）', 'See-thru gateways'), d: tr('gw-01 は配下の機器の能力もまとめて報告します。「gw-01/sensor-a」と指定するか、「gw-01/*」でゲートウェイにおまかせできます。', 'Directed (gw-01/sensor-a) or autonomous (gw-01/*).'), href: '#/devices/gw-01', ref: 'profiles §gateways' },
-    { id: 'mapping', t: tr('独自の用語の対応付け（プロファイルマッピング）', 'Profile mapping'), d: tr('メーカー独自の項目名を、Margo の標準の項目名に対応付けます。', 'Map own terms to characteristics (intent).'), href: '#/playground', ref: 'profile-mapping' },
-    { id: 'downtime', t: tr('確認の間隔・時間帯・停止時間', 'Polling & extended downtime'), d: tr('デバイス画面で設定します。停止時間中にデバイスが通信しないことを、通信モニターで確かめられます。', 'Configure on the device page; watch the monitor go quiet.'), href: '#/devices/edge-01', ref: 'api-requirements §Extended device downtime' },
+    { id: 'profile', t: tr('デバイスの能力の報告（プロファイル）', 'Device profile reporting'), d: tr('デバイス（仕様の用語では Workload Target）が、対応する方式・CPU・メモリ・周辺機器などを報告します。一覧表示と JSON を切り替えられます。', 'A device (a Workload Target in the specification) reports its technologies, CPU, memory, peripherals. Visual and JSON views.'), href: '#/devices/edge-01', ref: 'profiles' },
+    { id: 'gateway', t: tr('ゲートウェイ型デバイス（配下の機器へのデプロイ）', 'See-thru gateways'), d: tr('gw-01 は配下の機器の能力も 1 台ずつ報告します。デプロイ先は「gw-01/sensor-a」と指定するか、「gw-01/*」でゲートウェイにおまかせできます。', 'gw-01 reports each child too. Directed (gw-01/sensor-a) or autonomous (gw-01/*).'), href: '#/devices/gw-01', ref: 'profiles §gateways' },
+    { id: 'mapping', t: tr('独自の用語の対応付け（プロファイルマッピング）', 'Profile mapping'), d: tr('メーカー独自の項目名を、報告した能力の項目に対応付けます（仕様ではまだ意図の説明の段階です）。', 'Map own terms to characteristics (intent only in the specification).'), href: '#/playground', ref: 'profile-mapping' },
+    { id: 'downtime', t: tr('確認の間隔・時間帯・停止時間', 'Polling & extended downtime'), d: tr('デバイス画面で設定します。停止時間中にデバイスが通信しないことを、通信モニターで確かめられます。', 'Configure on the device page; watch the monitor go quiet.'), href: '#/devices/edge-01', ref: 'api-requirements-and-security §downtime' },
   ] },
   { t: tr('デバイスとの通信（Management Interface）', 'Management Interface'), icon: 'network', items: [
     { id: 'mtls', t: tr('証明書による本人確認（相互 TLS）', 'Mutual TLS & SPIFFE authentication'), d: tr('プレイグラウンドで「証明書なし」「別の管理サーバー用の証明書」「信頼されない CA の証明書」を試すと、すべて拒否されます。', 'Try invalid identities in the playground.'), href: '#/playground', ref: 'api-requirements-and-security' },
@@ -114,10 +114,10 @@ const SECTIONS = () => [
   { t: tr('モニタリング', 'Observability'), icon: 'monitoring', items: [
     { id: 'otel', t: tr('データ収集と送り先の自動設定', 'Collector & OTLP variable injection'), d: tr('すべてのコンテナに、計測データの送り先が環境変数で自動的に渡されます。アプリはそこへ送るだけです。', 'Injected into every container.'), href: '#/observability', ref: 'collecting-workload-observability-data' },
     { id: 'export', t: tr('外部への送信は利用者が決める', 'User-controlled export'), d: tr('最初は外部へ送りません。デバイスごとにオンにすると、中央で見られるようになります。', 'Off by default; enable per device.'), href: '#/observability', ref: 'collecting §Exporting' },
-    { id: 'k8s', t: tr('Kubernetes のモニタリング（MicroShift）', 'Kubernetes observability'), d: tr('クラスタの状態・イベント・Pod の使用量などを集めます。edge-02 で確認できます。', 'Cluster, events, kubelet stats, metadata on edge-02.'), href: '#/observability', ref: 'collecting §Kubernetes' },
+    { id: 'k8s', t: tr('Kubernetes のモニタリング（MicroShift）', 'Kubernetes observability'), d: tr('クラスタの状態・イベント・Pod の使用量などを集めます（Helm のデプロイ技術の仕様が決めています）。edge-02 で確認できます。', 'Cluster, events, kubelet stats, metadata on edge-02 (required by the Helm deployment technology specification).'), href: '#/observability', ref: 'deployment-specification-helm §observability' },
   ] },
   { t: tr('仕様への準拠', 'Conformance'), icon: 'check-clipboard', items: [
-    { id: 'conf', t: tr('仕様準拠テストを実行', 'Run the conformance checks'), d: tr('43 項目を実際の通信で検査し、送った内容と返ってきた内容を表示します。', '43 checks over real mutual TLS.'), href: '#/conformance', ref: 'all' },
+    { id: 'conf', t: tr('仕様準拠テストを実行', 'Run the conformance checks'), d: tr('45 項目を実際の通信で検査し、送った内容と返ってきた内容を表示します。', '45 checks over real mutual TLS.'), href: '#/conformance', ref: 'all' },
   ] },
 ];
 

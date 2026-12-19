@@ -59,7 +59,7 @@ flowchart LR
 - flightctl モードのデバイスでは、flightctl エージェントだけでワークロードを動かすこと
 - north 側（UI、north API、カタログ、デプロイの状態の意味）を、2 つのモードで同じにすること
 - Margo の意味（状態の種類と集約、`adoptedManifestVersion`、エラーコード、「指示書から消えたら削除」）を保つこと（[Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes)）
-- Profile を flightctl のデバイス状態から作り、配置制約の判定に使えること（[Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics)）
+- Profile を flightctl のデバイス状態から作り、配置制約の判定に使えること（[Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/)）
 - flightctl のソース（`references/flightctl`）を変更しないこと。エージェントの調整はデバイス所有者の設定だけで行うこと
 
 ### 目標としないこと
@@ -68,7 +68,7 @@ flowchart LR
 
 1 つは、see-thru ゲートウェイの子のターゲットです。子へのデプロイには、ゲートウェイ役のデバイスで動く Margo 管理クライアントが必要だからです。
 
-もう 1 つは、Extended downtime の設定（ポーリング間隔、時間帯、停止期間、[仕様](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）です。flightctl エージェントは flightctl の更新方針に従います。
+もう 1 つは、Extended downtime の設定（ポーリング間隔、時間帯、停止期間、[仕様](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）です。flightctl エージェントは flightctl の更新方針に従います。
 
 さらに、flightctl モードのデバイスに Margo クライアントの身元証明書は発行しません。デバイスの身元は flightctl のものだからです。
 
@@ -116,12 +116,13 @@ flowchart TB
 
 | Margo の特性 | 元にする flightctl の情報 |
 |---|---|
-| `margo.org/nameplate` | `biosVendor`（なければ `Unknown`）、`productName`、`productSerial`（なければ `productUuid`、それもなければデバイス名） |
+| `x-margo-demo/nameplate`（独自の特性） | `biosVendor`（なければ `Unknown`）、`productName`、`productSerial`（なければ `productUuid`、それもなければデバイス名） |
 | `margo.org/resource/cpu` | `architecture`（`x86_64` → `amd64`、`aarch64` → `arm64`）、`cpuCores` と `cpuProcessors` の大きい方 |
 | `margo.org/resource/memory` | `customInfo.margoMemoryAvailableGiB`。なければ `memoryTotalKb` |
 | `margo.org/resource/storage` | `customInfo.margoStorageAvailableGiB` |
 | `margo.org/interfaces` | `netInterfaceDefault` があれば ethernet を 1 つ |
-| `margo.org/services` | `otelCollector`: flightctl のアプリ `margo-otel-collector` が `Running` なら `true` |
+| `margo.org/peripherals` | 空の一覧（flightctl からは分かりません） |
+| `x-margo-demo/services`（独自の特性） | `otelCollector`: flightctl のアプリ `margo-otel-collector` が `Running` なら `true` |
 | Compose の配備方式 | 常に持ちます（エージェントが podman で入れます） |
 | Helm の配備方式 | ラベル `margo.org/k8s=true` のデバイスだけ持ちます |
 

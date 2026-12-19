@@ -124,6 +124,7 @@ func New(cfg Config) (*Gateway, error) {
 		return nil, fmt.Errorf("pki: %w", err)
 	}
 	g.blobs = newBlobCache(filepath.Join(cfg.DataDir, "blobs"))
+	g.rerenderLegacyDeployments()
 	pool := x509.NewCertPool()
 	pool.AddCert(g.Infra.Cert)
 	g.Registry = oci.NewClient(cfg.RegistryAPI, pool)

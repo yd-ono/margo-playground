@@ -129,7 +129,7 @@ In "API playground" (`#/playground`), you send real requests over mutual TLS to 
 
 "Interface monitor" (`#/monitor`) shows the traffic passing through the management server in real time, by channel ([section below](#interface-monitor)).
 
-"Spec conformance" (`#/conformance`) checks whether the Gateway follows the specification with 43 automated checks ([Specification conformance testing](conformance-testing.en.md)).
+"Spec conformance" (`#/conformance`) checks whether the Gateway follows the specification with 45 automated checks ([Specification conformance testing](conformance-testing.en.md)).
 
 "Management server settings" (`#/settings`) holds switches for experiencing behavior defined by the specification.
 Maintenance mode, rate limiting, auto-approval of enrollment requests (flightctl mode) and demo reset are here ([API playground](api-playground.en.md#trying-retry-behavior)).
@@ -152,7 +152,8 @@ In standalone mode, an "On the device" tab is shown. In flightctl mode, a "South
 The "Identity", "Polling & downtime" and "Child devices" tabs in the device details are shown only in standalone mode.
 In flightctl mode, they are not shown because the devices have no Margo client.
 
-For the same reason, the "Zero-touch onboarding" page cannot be used in flightctl mode. Instead, it shows a note saying to use flightctl's enrollment requests and auto-approval.
+For the same reason, onboarding with the factory certificate and the lightweight simulator on the "Zero-touch onboarding" page cannot be used in flightctl mode. The page shows a note saying to use flightctl's enrollment requests and auto-approval.
+Adding container devices and claiming serial numbers work in flightctl mode too. The enrollment request of a claimed device is approved automatically.
 Per-site update windows in the fleet are also available only in standalone mode.
 
 The descriptions and the architecture diagram on Home also change with the mode.
@@ -176,7 +177,7 @@ The following table maps specification terms to the wording of the Japanese UI. 
 | trust anchor | ルート CA (root CA) | [Trust Anchor Rotation Playbook](https://docs.margo.org/specification/identity/identity-lifecycle/#trust-anchor-rotation-playbook) |
 | placement constraints | 動かせるデバイスの条件 (conditions for devices that can run the app) | [PlacementConstraints Attributes](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes) |
 | deployment profile | インストール方法 (installation method) | [DeploymentProfile Attributes](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
-| Extended device downtime | 確認の間隔と停止時間 (polling interval and downtime) | [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) |
+| Extended Workload Fleet Manager Client Downtime | 確認の間隔と停止時間 (polling interval and downtime) | [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) |
 
 ## Showing the manual beside the page
 

@@ -90,11 +90,13 @@ stateDiagram-v2
 | `UNHEALTHY` | コンポーネント | コンテナのヘルスチェックが `unhealthy` | standalone |
 | `CrashLoopBackOff`、`ImagePullBackOff`、`ErrImagePull` | コンポーネント | Helm デプロイの Pod がこの待機理由になった（Kubernetes の理由をそのままコードにします） | standalone |
 | `INSTALL_FAILED` | コンポーネント | standalone: クライアント自身による導入（コンポーネントの取得、`podman-compose up`、`helm upgrade --install`）が失敗した。Kubernetes のないデバイスに Helm を指定した場合や、未対応のデプロイ技術も含みます。後続のコンポーネントは導入しません。flightctl: flightctl のデバイス更新が失敗した（`updated.status` が `OutOfDate` で、`info` に失敗の説明がある） | 両方 |
-| `FLEET_MANAGER_REJECTED` | コンポーネント | アダプターがデプロイを flightctl に渡せなかった。flightctl がデバイス仕様を拒否した、コンポーネントを取得・変換できなかった、子デバイス向け（`deviceId` に `/`）のデプロイだった、など | flightctl |
-| `NO_ELIGIBLE_CHILD` | 全体 | 自律配置（`deviceId` が `<gw>/*`）で、配置制約を満たし到達できる子デバイスがない | standalone（see-thru gateway） |
+| `FLEET_MANAGER_REJECTED` | コンポーネント | アダプターがデプロイを flightctl に渡せなかった。flightctl がデバイス仕様を拒否した、コンポーネントを取得・変換できなかった、子デバイス向け（`workloadTargetId` に `/`）のデプロイだった、など | flightctl |
+| `NO_ELIGIBLE_CHILD` | 全体 | 自律配置（`workloadTargetId` が `<gw>/*`）で、配置制約を満たし到達できる子デバイスがない | standalone（see-thru gateway） |
 | `UNSUPPORTED_TECHNOLOGY` | 全体 | 子デバイス向けのデプロイが Compose 以外 | standalone（see-thru gateway） |
 
-エラーの `source` は、出どころによって変わります。see-thru gateway が出したエラーなら gateway の ID、コンポーネントのエラーならコンポーネント名です。
+エラーの `source` は、出どころによって変わります。see-thru gateway が出したエラーなら gateway の `workloadTargetId`、コンポーネントのエラーならコンポーネント名です。
+
+状態報告には、どの配置先についての報告かを示す `workloadTargetId` が必ず入ります。子デバイスの分は `gw-01/sensor-a` のような階層つきの ID です。自律配置（`<gw>/*`）で子を選べなかったときは、このデモでは gateway 自身の ID を入れます。
 
 flightctl モードでは see-thru gateway を使えません。そのため、子デバイスに関わるエラー（`NO_ELIGIBLE_CHILD`、`UNSUPPORTED_TECHNOLOGY`、`101`〜`103`）は出ません。
 
@@ -102,9 +104,9 @@ flightctl モードでは see-thru gateway を使えません。そのため、�
 
 see-thru gateway は、子デバイスに代わってアプリを受け取ります。そのとき、子デバイスに届けられない事情が起きることがあります。Margo 仕様は、こうした gateway の出すエラーのために 3 つの数値コードを予約しています（仕様の [Reserved codes for gateway-generated errors](https://docs.margo.org/specification/margo-management-interface/deployment-status/#reserved-codes-for-gateway-generated-errors)、実装は `src/pkg/margo/types.go`）。
 
-`101`（定数 `ErrCodeUnknownChild`）は、子デバイスの ID が不明（"Unknown child device ID"）という意味です。このデモでは、`deviceId` に `/` を含むデプロイを gateway 役でないクライアントが受け取ったときに出ます。親が自分でないときと、指定した子が `children` にないときも同じです。
+`101`（定数 `ErrCodeUnknownChild`）は、子デバイスの ID が不明（"Unknown child Workload Target ID"）という意味です。このデモでは、`workloadTargetId` に `/` を含むデプロイを gateway 役でないクライアントが受け取ったときに出ます。親が自分でないときと、指定した子が `children` にないときも同じです。
 
-`102`（定数 `ErrCodeChildUnreachable`）は、子デバイスに到達できない（"Child device unreachable"）という意味です。指定した子デバイスの `reachable` が `false` のときに出ます。
+`102`（定数 `ErrCodeChildUnreachable`）は、子デバイスに到達できない（"Child Workload Target unreachable"）という意味です。指定した子デバイスの `reachable` が `false` のときに出ます。
 
 `103`（定数 `ErrCodeAutonomousNotSupported`）は、自律配置に対応していないという意味です。このデモでは定数だけを定義しています。このデモの gateway は自律配置に対応しているので、このコードは出しません。
 
@@ -159,7 +161,7 @@ flightctl のアプリ名は `AppName(deploymentId, コンポーネント名)` �
 
 Gateway は、すべてのデプロイをそのまま flightctl に渡すわけではありません。
 
-`force` で管理サーバーの配置判定を飛ばし、配置制約を満たさないデプロイは、flightctl のデバイス仕様に入れません。このとき `southbound.error` に "withheld" を記録します。子デバイス向け（`deviceId` に `/`）のデプロイも flightctl には入れず、`southbound.error` に「see-thru gateway の管理クライアント（standalone モード）が必要」と記録します。
+`force` で管理サーバーの配置判定を飛ばし、配置制約を満たさないデプロイは、flightctl のデバイス仕様に入れません。このとき `southbound.error` に "withheld" を記録します。子デバイス向け（`workloadTargetId` に `/`）のデプロイも flightctl には入れず、`southbound.error` に「see-thru gateway の管理クライアント（standalone モード）が必要」と記録します。
 
 flightctl がデバイス仕様を `400` で拒否したときは、拒否されたデプロイだけを外して残りを反映し、`southbound.error` に記録します。クライアントを廃止（`retired`）したときは、デバイス仕様を更新しません。動いているワークロードはそのまま残ります。
 

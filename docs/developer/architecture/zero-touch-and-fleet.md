@@ -65,7 +65,7 @@ sequenceDiagram
     DV->>GW: POST /enroll/v1/svid（出荷時証明書を提示）
     GW->>GW: ClientRecord を作成し State Manifest を作り直す
     GW-->>DV: 201 身元証明書（how=zero-touch）
-    DV->>DV: SPIFFE ID から clientId・deviceId を決める（adoptIdentity）
+    DV->>DV: SPIFFE ID から clientId・workloadTargetId を決める（adoptIdentity）
     DV->>GW: ワークロード管理 API（身元証明書で相互 TLS）client-config で役割を知る
 ```
 
@@ -159,7 +159,7 @@ flowchart TD
 
 証明書発行サービスへの接続（`initialTrustClient`）では、有効な身元証明書がなければ出荷時証明書をクライアント証明書として提示します。`enroll`（`identity.go`）は、初回で登録トークンがなく出荷時証明書があれば、トークンなしで発行申請を送ります。
 
-登録できたら、`adoptIdentity` が名前を決めます。`clientId` が空なら、身元証明書の SPIFFE ID から `clientId` と `deviceId` を決めます。これは設定の読み込み時と登録の直後に動きます。一方で `Run` は、`clientId` が空のあいだ（まだ登録していない間）は 10 秒ごとに登録をやり直し、ワークロード管理 API には進みません。
+登録できたら、`adoptIdentity` が名前を決めます。`clientId` が空なら、身元証明書の SPIFFE ID から `clientId` と `workloadTargetId` を決めます。これは設定の読み込み時と登録の直後に動きます。一方で `Run` は、`clientId` が空のあいだ（まだ登録していない間）は 10 秒ごとに登録をやり直し、ワークロード管理 API には進みません。
 
 役割は `applyExt` で知ります。拡張 `client-config` の `role` で役割を上書きするので、ゼロタッチ登録のデバイスは役割を管理サーバーから知ることになります。
 
@@ -252,7 +252,7 @@ flowchart TD
 
 `GET /wfm/v1/fleet`（`apiFleet`）は、`site` ラベルごとに集計を返します。デバイス数、オンライン数（最後の通信から 3 分以内）、ライン、状態別のデプロイ数、`<アプリ ID>@<バージョン>` ごとの数、模擬デバイスの数です。
 
-`PUT /wfm/v1/fleet/settings`（`apiFleetSettings`）は、selector に合うデバイスの `ClientSettings` のうち、`pollingIntervalSeconds`、`pollingWindows`、`downtime` を書き換えて `kick` します。`Adapted()` のクライアントは `skipped` にします。設定はデバイスへ、既存の `client-config` 拡張で届きます（[Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）。
+`PUT /wfm/v1/fleet/settings`（`apiFleetSettings`）は、selector に合うデバイスの `ClientSettings` のうち、`pollingIntervalSeconds`、`pollingWindows`、`downtime` を書き換えて `kick` します。`Adapted()` のクライアントは `skipped` にします。設定はデバイスへ、既存の `client-config` 拡張で届きます（[Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）。
 
 `PUT /wfm/v1/clients/{id}/labels`（`apiClientLabels`）は、`margo.org/` 以外のラベルを置き換えます。`margo.org/` で始まるラベルは管理サーバーが付けるものなので、この API では変えません。
 

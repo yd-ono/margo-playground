@@ -56,9 +56,9 @@ The following table lists the requests you can try and what each one lets you ch
 |---|---|---|---|
 | 1. Profiles | Report a profile | 201 the first time, 200 the second time (replacement) | [Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes) |
 | | Duplicate keys (422) | Semantic errors return 422 with `errors[]` | [semantic-error](https://docs.margo.org/specification/problem-types/#semantic-error) |
-| | Child before parent (404) | The parent comes first. 404 `gateway-not-found` | [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| | Child before parent (404) | The parent comes first. 404 `gateway-not-found`. A child ID is sent with `/` as `%2F` in the URL | [Route Parameters](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters), [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
 | | Put a profile mapping | Profile mapping (the specification states only the intent) | [Profile Mapping](https://docs.margo.org/specification/margo-management-interface/profile-mapping/) |
-| | Delete the profile | 204; sending it again returns 404 `device-not-found` | [device-not-found](https://docs.margo.org/specification/problem-types/#device-not-found) |
+| | Delete the profile | 204; sending it again returns 404 `workload-target-not-found` | [workload-target-not-found](https://docs.margo.org/specification/problem-types/#workload-target-not-found) |
 | 2. Desired state | Get the State Manifest | `manifestVersion`, ETag, `Cache-Control: private` | [Endpoints: State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
 | | Conditional GET (304) | Sending the ETag in `If-None-Match` returns 304 | [State Manifest Endpoint](https://docs.margo.org/specification/margo-management-interface/desired-state/#state-manifest-endpoint) |
 | | Unsupported Accept (406) | An unsupported `Accept` returns 406 | [Request Headers](https://docs.margo.org/specification/margo-management-interface/desired-state/#request-headers) |
@@ -66,7 +66,7 @@ The following table lists the requests you can try and what each one lets you ch
 | | Get with gzip | `Content-Encoding: gzip`, `Vary` | [Content-Addressable Endpoints](https://docs.margo.org/specification/margo-management-interface/desired-state/#content-addressable-endpoints) |
 | | Get the bundle (tar.gz) | Contains exactly the referenced YAML files | [Endpoints: Deployment Bundle](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-deployment-bundle) |
 | | Unknown digest (404) | 404 `deployment-not-found` / `invalid-bundle` | [deployment-not-found](https://docs.margo.org/specification/problem-types/#deployment-not-found) |
-| 3. Status | Report deployment status | 201 the first time, 200 after that | [Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
+| 3. Status | Report deployment status | 201 the first time, 200 after that. The body always carries `workloadTargetId` (which Workload Target the report is about) | [Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
 | | Invalid state (422) | A state not in the enumeration returns 422 | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 | 4. Authentication | No client certificate | Rejected in the TLS handshake | [Identity and Authentication](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#identity-and-authentication) |
 | | Certificate for another management server | An identity certificate outside this management server's namespace is rejected | [Recognition by the Workload Fleet Manager](https://docs.margo.org/specification/identity/wfm-identity-profile/#recognition-by-the-wfm) |

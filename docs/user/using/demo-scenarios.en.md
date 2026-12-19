@@ -150,7 +150,7 @@ Step 1 adds `spiffe://margo.demo/margo/wfm/flightctl-wfm/client/<id>` to the all
 The install script is served by `GET /wfm/v1/clients/{id}/bootstrap` and starts the Margo client and the OTEL collector with systemd (Quadlet).
 
 With its identity certificate, the client opens a mutual TLS connection to the management server (`spiffe://margo.demo/margo/wfm/flightctl-wfm`) and verifies that it is the genuine management server ([Recognition by the management client](https://docs.margo.org/specification/identity/wfm-identity-profile/#recognition-by-the-wfm-client)).
-The reported Profile includes nameplate, cpu, memory, storage, interfaces, services, deployment/compose and helm, and more ([Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics)).
+The reported Profile includes deployment/compose and helm, cpu, memory, storage, peripherals, interfaces, and more. What to report is defined by each deployment technology specification ([Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry)).
 
 gw-01 is a see-thru gateway, so its report is a little different.
 It does not run apps itself, so it reports empty capabilities, and along with them it reports its children `gw-01/sensor-a` and `gw-01/sensor-b` ([See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways)).
@@ -163,7 +163,7 @@ With the factory certificate installed at the factory, the device receives its i
 In flightctl mode, devices are enrolled through flightctl's own mechanism, and the adapter builds the Margo Profile.
 
 1. Through cloud-init, the VM installs the flightctl agent and submits an enrollment request to flightctl using the enrollment configuration issued by the Gateway.
-2. In the enrollment requests ("Request") on the "Devices" page, specify the management server's client ID and click "Approve." The role is always device. You can also use the "Enrollment" auto-approval setting in "Management server settings."
+2. Under "Pending enrollment requests" on the "Devices" page, specify the management server's client ID and click "Approve." The role is always device. You can also use the "Enrollment" auto-approval setting in "Management server settings."
 3. "Profiles" in the device details shows the capabilities that the adapter derived.
 
 The information behind the Profile is collected through the device owner's configuration.
@@ -210,7 +210,7 @@ We recommend the following combinations of apps and targets to show:
 - Install Hello World with Compose on edge-01 and show the response at `http://192.168.150.11:<hostPort>`.
 - Install Line Monitor with Compose (two components, a Compose Archive with `env_file`) on edge-01 and show the component installation order.
 - Install Line Monitor with Helm on edge-02 (MicroShift) and open `http://192.168.150.12:<nodePort>`. This shows the same package running with a different technology.
-- Install Vision Inspector with Compose on gw-01/\* (standalone). The gateway picks the child that has a camera, and the reported `deviceId` becomes `gw-01/sensor-a` ([Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)).
+- Install Vision Inspector with Compose on gw-01/\* (standalone). The gateway picks the child that has a camera, and the reported `workloadTargetId` becomes `gw-01/sensor-a` ([Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)).
 
 Installing Line Monitor with Helm on edge-02, in particular, is the scene where you can show "build once, run on any device" with your own eyes.
 
@@ -247,7 +247,7 @@ When a Helm component exceeds its `timeout`, the result is `TIMEOUT`; when a con
 
 For the list of codes, see [Deployment states and error codes](../references/deployment-statuses.en.md).
 
-## 6. Extended device downtime
+## 6. Extended management client downtime
 
 Factory devices have time windows when they should not communicate.
 This chapter shows the mechanism that decides the interval and time window in which a device communicates with the management server, as well as its downtime.
@@ -259,7 +259,7 @@ This feature is available only in standalone mode. Devices in flightctl mode hav
 3. In the "Interface monitor," show that the device's traffic stops during the downtime.
 
 The settings reach the client through the vendor extension `client-config`.
-During downtime, the client does not communicate with the management server at all ([Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)).
+During downtime, the client does not communicate with the management server at all ([Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)).
 If you want to try it right away, click "Add downtime (next 5 min)."
 
 ## 7. Identity and trust
@@ -355,7 +355,7 @@ The graphs show host CPU and memory, container statistics, the app's own OTLP me
 
 On edge-02 (MicroShift), you can also show Kubernetes-specific measurements.
 edge-02 has an in-cluster collector (`margo-otel-k8s`, namespace `margo-observability`). In standalone mode the client installs it with `helm`; in flightctl mode it is installed as a flightctl Helm app.
-This collector uses `k8s_cluster` (cluster), `k8s_events` (events), `kubeletstats` (nodes, Pods, containers), and `k8sattributes` (metadata) with the default settings ([Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes)).
+This collector uses `k8s_cluster` (cluster), `k8s_events` (events), `kubeletstats` (nodes, Pods, containers), and `k8sattributes` (metadata) with the default settings ([Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements)).
 A MutatingAdmissionPolicy injects the OTLP variables into Pods, so their destination is the in-cluster collector (`http://otlp.margo-observability.svc:4318`).
 
 When you turn on export for edge-02, `k8s_*` and `container_*` metrics reach Prometheus.
@@ -378,7 +378,7 @@ The checks span areas such as the following:
 - Retries: 503/429
 - Certificate issuing service: discovery, bundle, issuance and renewal through certificate signing requests, rejection of invalid certificate signing requests
 
-The screen shows the results of the 43 items along with the requests and responses. For details, see [Specification conformance testing](conformance-testing.en.md).
+The screen shows the results of the 45 items along with the requests and responses. For details, see [Specification conformance testing](conformance-testing.en.md).
 
 ## 11. User story (a day in the life of the plant operator)
 
@@ -407,7 +407,7 @@ Keep the arc of the story in mind as you go: try small, scale out, and operate e
 1. Apps from two companies: In the "Application catalog," open Line Monitor (Kaizen Analytics) and Vision Inspector (OptiSense Vision) (both are fictional companies). Explain that the vendor name is displayed from `metadata.catalog.organization` in the Application Description.
 2. PoC on a test line: Start edge-03 with `deploy/70-ztp-device.sh` (no reservation). When `NS-EC300-...` appears in "Unclaimed devices," click "Claim" with the name `edge-03`, `site=Tokyo`, and `line=test-line`. Within a few tens of seconds, edge-03 appears in the device list with the "zero-touch" tag. In the `mis` channel of the interface monitor, the `403` (`device-not-claimed`) before the claim and the `ZTP` event after it appear side by side.
 3. Next, on the "Fleet" page, click "New policy," choose the line `test-line`, the app Hello World 1.1.0 (or Line Monitor), and 1 device per wave, and click "Save and roll out." A deployment is created on edge-03, and running `curl` in the "Terminal" shows the app responding.
-4. Roll out to all factories: In "Device simulator (scale)," click "Claim and power on" for 10 devices with `site=Osaka` and `line=line-2`, and 6 devices with `site=Nagoya` and `line=line-1`. The simulated devices register themselves, and "Health per site" shows 10 devices in Osaka and 6 in Nagoya.
+4. Roll out to all factories: In "Lightweight simulator (scale)," click "Claim and power on" for 10 devices with `site=Osaka` and `line=line-2`, and 6 devices with `site=Nagoya` and `line=line-1`. The simulated devices register themselves, and "Health per site" shows 10 devices in Osaka and 6 in Nagoya.
 5. Then, on the "Fleet" page, create a policy for Line Monitor 2.1.0 (Compose, 4 devices per wave) that targets `site=Osaka`. Show, through the policy's progress and "Per device," how the devices start running four at a time.
 6. Staged update: Raise the policy to 2.2.0 with "Edit / upgrade." The devices are replaced four at a time. Explain that the rollout pauses automatically on failure, and that you can stop it by hand with "Pause" and "Resume."
 7. Single pane of glass: Show "Health per site (single pane of glass)." The number of online devices, the number of deployments per state, and the running versions are gathered in one place.

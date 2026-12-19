@@ -43,7 +43,7 @@ On each device, an install script issued by the management server installs the M
 Both run as systemd Quadlet units (`margo-wfm-client.container` and `margo-otel-collector.container`).
 
 The management client itself installs the apps.
-It installs the components of each ApplicationDeployment (the deployment instruction for one app) in their declared order, using `podman-compose` for Compose Archives and `helm upgrade --install` for Helm charts, and it honors `wait` and `timeout` ([Reconciliation and wait Semantics for Compose](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose), [Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/)).
+It installs the components of each ApplicationDeployment (the deployment instruction for one app) in their declared order, using `podman-compose` for Compose Archives and `helm upgrade --install` for Helm charts, and it honors `wait` and `timeout` ([Application Description Property Handling (Compose)](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling), [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)).
 
 Some settings, such as the polling interval and downtime, cannot be carried by the documents the specification defines.
 These are delivered through the vendor extension `GET /api/v1/x-margo-demo-extensions/client-config`, over the same mutual TLS as the Workload Management API.
@@ -143,7 +143,7 @@ ssh -i .state/vms/id_ed25519 margo@192.168.150.11 systemctl is-active margo-wfm-
 
 If the second command prints `active` on two lines, everything is working.
 
-To check further, click "Run conformance checks" on the "Specification conformance" page of the UI. If all 43 checks pass, the Gateway responds as the specification requires.
+To check further, click "Run conformance checks" on the "Specification conformance" page of the UI. If all 45 checks pass, the Gateway responds as the specification requires.
 
 ## Rebuilding only part of the environment
 

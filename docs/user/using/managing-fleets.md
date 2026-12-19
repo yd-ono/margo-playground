@@ -36,7 +36,7 @@ flowchart LR
 
 ポリシーは、条件に合うデバイスごとに普通の指示書を作るだけです。そのため、デバイスから見えるのはいつもの指示書一覧で、デバイス側に特別な仕組みは要りません。ここがこの設計のよいところです。
 
-ほかの機能の位置付けも見ておきます。拠点ごとの更新時間帯は、仕様の [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)（確認の間隔・時間帯・停止時間）を拠点のデバイスにまとめて入れる機能です。設定項目は仕様どおりで、デバイスへの届け方は standalone モードのベンダー拡張 `client-config` です。デプロイパターン（`x-margo-demo-deployment-pattern`）とデバイスシミュレーターは、このデモ独自の拡張です。
+ほかの機能の位置付けも見ておきます。拠点ごとの更新時間帯は、仕様の [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)（確認の間隔・時間帯・停止時間）を拠点のデバイスにまとめて入れる機能です。設定項目は仕様どおりで、デバイスへの届け方は standalone モードのベンダー拡張 `client-config` です。デプロイパターン（`x-margo-demo-deployment-pattern`）とデバイスシミュレーターは、このデモ独自の拡張です。
 
 ## ラベルでデバイスを分ける
 
@@ -200,7 +200,7 @@ API は `PUT /wfm/v1/fleet/settings` です。確認の間隔（`pollingInterval
 
 「500 台を世界中の工場へ」のような規模は、実機ではなかなか試せません。デバイスシミュレーターは、そうした規模を体験するための模擬デバイスです。standalone モードで使えます。
 
-操作は、UI の「ゼロタッチ登録」画面の「デバイスシミュレーター（規模の体験）」で行います。
+操作は、UI の「ゼロタッチ登録」画面の「軽量シミュレーター（規模の体験）」で行います。
 
 1. 「台数」（1〜200）、「拠点（site）」（必須）、「ライン（line）」（省略可）を入れて「購入して電源を入れる」を押します。
 2. 管理サーバーは、模擬メーカー「Kestrel Edge Systems (simulated)」の CA を信頼し、シリアル番号 `KE-<拠点>-0001` などを予約して、デバイスの電源を入れます。
@@ -214,7 +214,7 @@ API は `PUT /wfm/v1/fleet/settings` です。確認の間隔（`pollingInterval
 
 報告する Profile は、Compose 対応、4 コア、メモリ 6 GiB、ストレージ 48 GiB、イーサネットです。State Manifest は 10 秒前後ごとに確認します。そのとき、`If-None-Match`、ETag と本文のダイジェストの照合、`manifestVersion` の増加の確認を本物と同じように行い、指示書の YAML のダイジェストも確かめます。デプロイ状況は、`installing` から約 4 秒後に `installed`、削除では `removing` から `removed` と報告します。
 
-ただし、コンテナは動かしません。インストールは模擬です。Helm には対応せず（Profile は Compose だけ）、カメラなどの周辺機器も報告しません。また、ベンダー拡張 `client-config` を読まないので、確認の時間帯や停止時間の設定は効きません。
+ただし、コンテナは動かしません。インストールは模擬です。Helm には対応せず（Profile は Compose だけ）、カメラなどの周辺機器も報告しません。ベンダー拡張 `client-config` から読むのは、証明書の更新の指示だけです。確認の時間帯や停止時間の設定は効きません。トラストバンドルは本物のクライアントと同じように更新し、更新の指示にも従うので、[ルート CA の切り替え](managing-identity.md#ルート-ca-を切り替える)には模擬デバイスもついてきます。
 
 シミュレーターはコンテナ `margo-device-sim` として動き、状態を `.state/margo/sim` に置きます（[構成要素](../references/components.md#margo-device-sim)）。画面に「シミュレーターに接続できません」と出たら、`deploy/30-margo.sh --only sim` で起動し直してください。
 
@@ -222,7 +222,9 @@ API は `PUT /wfm/v1/fleet/settings` です。確認の間隔（`pollingInterval
 
 flightctl モードは、既存のソフトウェア（flightctl）を Margo 仕様に準拠させる構成です。デバイスには Margo 管理クライアントがありません。
 
-ポリシー、ラベル、拠点ごとの状態、デプロイパターンは、flightctl モードでも使える作りです。ポリシーが作るのは普通のデプロイだからです。ただし、動作を確かめたのは standalone モードだけです。
+ポリシー、ラベル、拠点ごとの状態、デプロイパターンは、flightctl モードでも使えます。ポリシーが作るのは普通のデプロイだからです。段階展開、一時停止と再開、バージョンの引き上げも同じように動きます。
+
+気をつける点が 1 つあります。standalone モードで登録したまま flightctl に登録していないデバイス（切り替えで停止するゼロタッチ登録の VM、edge-03 など）は、一覧に「不明」の状態で残ります。ラベルが合えばポリシーの対象にもなり、デプロイは待機中のままです。段階展開では、そのデバイスが 1 台分の枠を使い続けます。対象から外したいときは、そのデバイスのラベルを変えるか、デバイスを廃止してください。
 
 一方、拠点ごとの更新時間帯は使えません。時間帯を守る Margo クライアントがデバイスにないためです。デバイスシミュレーターも使えません。
 

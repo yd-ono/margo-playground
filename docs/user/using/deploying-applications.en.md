@@ -91,7 +91,7 @@ The target is usually a device name (for example, `edge-01`). To deploy to a dev
 
 The first way names the child device yourself. Writing `gw-01/sensor-b` deploys to sensor-b behind gw-01 ([Example: Gateway Directed Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-directed-deployment-specification)).
 
-The second way leaves the choice to the gateway. Writing `gw-01/*` lets the gateway pick a child device that meets the conditions. The `deviceId` in the report tells you which device it picked ([Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)).
+The second way leaves the choice to the gateway. Writing `gw-01/*` lets the gateway pick a child device that meets the conditions. The `workloadTargetId` in the report tells you which device it picked ([Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)).
 
 You can target child devices only in standalone mode, because flightctl mode has no see-thru gateway.
 
@@ -242,6 +242,15 @@ sequenceDiagram
 
 The adapter rewrites the deployment instruction into one flightctl application per component and leaves the installation to the flightctl agent. For status reporting, too, the adapter reads the flightctl application status every 10 seconds, converts it into a deployment status, and records it. The recording is handled the same way as `POST .../status`.
 
+You can check the result of the translation on the "South-bound (flightctl)" tab of the deployment details. The following screen is an example with Hello World deployed to edge-01.
+
+![The South-bound (flightctl) tab, with numbers on the status mapping, the result of the translation, the Margo deployment instruction, and the flightctl applications](../../images/screens/en/flightctl-representation.png)
+
+- ① The table that maps flightctl application states to Margo states.
+- ② The result of the translation: the `manifestVersion` reported as adopted, the flightctl device name, the names of the generated flightctl applications, and whether they have been handed to flightctl.
+- ③ The Margo deployment instruction (ApplicationDeployment).
+- ④ The same content rewritten as the flightctl device spec (`spec.applications`). Below it comes the application status reported by the flightctl agent.
+
 From the user's point of view, the UI operations and visible states are the same in both modes. The mapping between flightctl states and Margo states is summarized in [Deployment statuses and error codes](../references/deployment-statuses.en.md#status-mapping-in-flightctl-mode).
 
 ## When the management server rejects a deployment up front
@@ -271,7 +280,7 @@ curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:8480/wfm/v1
   "repository": "margo/apps/hello-world",
   "version": "1.0.0",
   "profileId": "hello-world-compose",
-  "deviceId": "edge-01",
+  "workloadTargetId": "edge-01",
   "values": {"addressee": "Margo", "hostPort": 8081}
 }'
 ```
@@ -279,7 +288,7 @@ curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:8480/wfm/v1
 The main fields of the body are as follows.
 
 - `profileId`: the id of the deployment profile, or an index such as `#0` (required)
-- `deviceId`: the target (see [Writing the target](#writing-the-target))
+- `workloadTargetId`: the target (see [Writing the target](#writing-the-target))
 - `values`: parameter values
 - `dryRun`: if `true`, returns only the deployment instruction without creating anything
 - `force`: creates the deployment even if the placement constraints are not met

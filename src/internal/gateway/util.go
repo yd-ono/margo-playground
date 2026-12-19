@@ -123,3 +123,19 @@ func (r *rateLimiter) Allow(client string, perMinute int) (bool, int) {
 	}
 	return true, 0
 }
+
+// keepOperatorLabels returns the labels of a device that is registered or
+// approved again under its client id: the new margo.org/ labels describe the
+// new registration, and the labels the operator gave the device (site, line,
+// ...) are carried over unless the new registration sets them itself.
+func keepOperatorLabels(old, labels map[string]string) map[string]string {
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	for k, v := range old {
+		if _, set := labels[k]; !set && !strings.HasPrefix(k, "margo.org/") {
+			labels[k] = v
+		}
+	}
+	return labels
+}

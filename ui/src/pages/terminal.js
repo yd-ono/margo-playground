@@ -253,7 +253,7 @@ export const page = {
             ${!mine.length ? html`<p class="small muted">${tr('いまはありません。アプリカタログからデプロイすると、ここに確認用のコマンドが出ます。', 'None. Deploy one from the catalog to get checks here.')}</p>` : mine.map(d => html`
               <div class="term-dep ${d.id === dep ? 'focus' : ''}">
                 <div class="row" style="gap:6px"><b>${d.doc.metadata.name}</b>${stateTag(d.status?.status?.state, { compact: true })}</div>
-                <div class="tiny muted">${d.deviceId} · ${profileKeyTag(d.profileKey)}</div>
+                <div class="tiny muted">${d.workloadTargetId} · ${profileKeyTag(d.profileKey)}</div>
                 <div class="term-cmds">${depChecks(d).map(x => cmdButton(x, run))}</div>
                 <a class="tiny" href=${'#/deployments/' + d.id}>${tr('デプロイメントを開く →', 'Open deployment →')}</a>
               </div>`)}

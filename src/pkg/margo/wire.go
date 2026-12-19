@@ -289,7 +289,10 @@ func ParseProfile(body []byte) (*Profile, string, FieldErrors) {
 	return p, "", nil
 }
 
-// validateCommonCharacteristic checks the temporary common characteristics.
+// validateCommonCharacteristic checks the characteristics the Helm and Compose
+// deployment technology specifications define with the same schema (CPUs,
+// memory, storage, peripherals, interfaces). Any other key is an opaque
+// property bag.
 func validateCommonCharacteristic(f, key string, props interface{}) FieldErrors {
 	var errs FieldErrors
 	m, _ := props.(map[string]interface{})
@@ -314,10 +317,6 @@ func validateCommonCharacteristic(f, key string, props interface{}) FieldErrors 
 		}
 	}
 	switch key {
-	case "margo.org/nameplate":
-		need("vendor")
-		need("modelNumber")
-		need("serialNumber")
 	case "margo.org/resource/cpu":
 		need("cpus")
 		arr, _ := m["cpus"].([]interface{})
@@ -336,8 +335,6 @@ func validateCommonCharacteristic(f, key string, props interface{}) FieldErrors 
 		enumArray("peripherals", map[string]bool{"gpu": true, "display": true, "camera": true, "microphone": true, "speaker": true})
 	case "margo.org/interfaces":
 		enumArray("interfaces", map[string]bool{"ethernet": true, "wifi": true, "cellular": true, "bluetooth": true, "usb": true, "canbus": true, "rs232": true})
-	case "margo.org/services":
-		need("otelCollector")
 	}
 	return errs
 }
@@ -354,8 +351,10 @@ func ValidateStatus(s *DeploymentStatusManifest) FieldErrors {
 	if !ValidStates[s.Status.State] {
 		errs.add("status.state", "MUST be one of pending, installing, installed, removing, removed, failed")
 	}
-	if s.DeviceID != "" && !ValidDeviceID(s.DeviceID) {
-		errs.add("deviceId", "invalid device id")
+	if s.WorkloadTargetID == "" {
+		errs.add("workloadTargetId", "required")
+	} else if !ValidWorkloadTargetID(s.WorkloadTargetID) {
+		errs.add("workloadTargetId", "MUST be {workloadTargetId}[/{workloadTargetId}...] with unreserved characters only")
 	}
 	for i, c := range s.Components {
 		if c.Name == "" {
@@ -366,4 +365,46 @@ func ValidateStatus(s *DeploymentStatusManifest) FieldErrors {
 		}
 	}
 	return errs
+}
+
+// UpgradeStoredJSON rewrites a state file this Playground persisted before it
+// followed Preview Release 4, where the Workload Target was named "deviceId".
+// It renames that member to "workloadTargetId" at every level so the stored
+// records load into the current types. It only touches the Playground's own
+// files on disk; nothing on the wire accepts the old name.
+func UpgradeStoredJSON(b []byte) []byte {
+	if !bytes.Contains(b, []byte(`"deviceId"`)) {
+		return b
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var v interface{}
+	if err := dec.Decode(&v); err != nil {
+		return b
+	}
+	var walk func(x interface{})
+	walk = func(x interface{}) {
+		switch t := x.(type) {
+		case map[string]interface{}:
+			if old, ok := t["deviceId"]; ok {
+				if _, has := t["workloadTargetId"]; !has {
+					t["workloadTargetId"] = old
+				}
+				delete(t, "deviceId")
+			}
+			for _, e := range t {
+				walk(e)
+			}
+		case []interface{}:
+			for _, e := range t {
+				walk(e)
+			}
+		}
+	}
+	walk(v)
+	out, err := json.Marshal(v)
+	if err != nil {
+		return b
+	}
+	return out
 }

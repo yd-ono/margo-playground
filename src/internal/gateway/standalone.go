@@ -44,7 +44,7 @@ func (g *Gateway) deliveryChannel() string {
 // profile (x-margo-demo-extensions.host): OS, kernel, hostname, address.
 func hostInfo(targets []*TargetRecord, clientID string) map[string]interface{} {
 	for _, t := range targets {
-		if t.DeviceID != clientID {
+		if t.WorkloadTargetID != clientID {
 			continue
 		}
 		if ext, ok := t.Extensions[ExtensionKey].(map[string]interface{}); ok {
@@ -73,7 +73,7 @@ func (g *Gateway) apiRegisterClient(w http.ResponseWriter, r *http.Request) erro
 	if err := readJSON(r, &req); err != nil {
 		return err
 	}
-	if req.ClientID == "" || !spiffe.ValidSegment(req.ClientID) || !margo.ValidDeviceID(req.ClientID) {
+	if req.ClientID == "" || !spiffe.ValidSegment(req.ClientID) || !margo.ValidWorkloadTargetID(req.ClientID) {
 		return &APIError{Status: 422, Msg: "clientId MUST be a valid wfm-client-id (letters, digits, '.', '-', '_')"}
 	}
 	if req.Role != "gateway" {
@@ -99,7 +99,8 @@ func (g *Gateway) apiRegisterClient(w http.ResponseWriter, r *http.Request) erro
 	if req.Address != "" {
 		cl.Address = req.Address
 	}
-	cl.Labels = map[string]string{"margo.org/client-id": req.ClientID, "margo.org/role": req.Role, "margo.org/k8s": fmt.Sprint(req.K8s)}
+	// a device registered again under its name (mode switch, reinstall) keeps its site/line labels
+	cl.Labels = keepOperatorLabels(cl.Labels, map[string]string{"margo.org/client-id": req.ClientID, "margo.org/role": req.Role, "margo.org/k8s": fmt.Sprint(req.K8s)})
 	g.recomputeManifestLocked(cl.ClientID)
 	_ = g.Store.SaveLocked()
 	copyCl := *cl
@@ -126,7 +127,7 @@ func (g *Gateway) apiBootstrap(w http.ResponseWriter, r *http.Request) error {
 	newEnrollTokenLocked(cl)
 	token := cl.EnrollToken
 	kube := cl.Labels["margo.org/k8s"] == "true"
-	cfg := ClientFileConfig{ClientID: cl.ClientID, DeviceID: cl.ClientID, Role: cl.Role,
+	cfg := ClientFileConfig{ClientID: cl.ClientID, WorkloadTargetID: cl.ClientID, Role: cl.Role,
 		WFMURL:       fmt.Sprintf("https://%s:%d", g.Cfg.WFMHost, g.Cfg.WFMPort),
 		DiscoveryURL: fmt.Sprintf("https://%s:%d/.well-known/margo", g.Cfg.ExternalHost, g.Cfg.MISPort),
 		TrustDomain:  g.Cfg.TrustDomain, InitialTrust: "/etc/margo/initial-trust.pem", StateDir: "/var/lib/margo", RegistryHost: g.Cfg.RegistryHost,

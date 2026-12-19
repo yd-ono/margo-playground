@@ -218,7 +218,7 @@ func (g *Gateway) reconcilePolicy(id string) {
 		case "create":
 			var rec *DeploymentRecord
 			rec, err = g.CreateDeployment(DeploymentRequest{Repository: pol.Repository, Version: pol.Version, ProfileID: pol.ProfileID,
-				DeviceID: a.clientID, ClientID: a.clientID, Values: pol.Values, Name: policyDeploymentName(&pol, a.clientID)})
+				WorkloadTargetID: a.clientID, ClientID: a.clientID, Values: pol.Values, Name: policyDeploymentName(&pol, a.clientID)})
 			if err == nil {
 				g.Store.Lock()
 				rec.PolicyID = pol.ID

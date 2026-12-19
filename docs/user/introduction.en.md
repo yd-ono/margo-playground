@@ -37,14 +37,20 @@ When these agreements are shared, each company can refine its own products and s
 It is the same idea as a standard power outlet: because the plug shape is fixed, any manufacturer's appliance fits the wall socket in any home.
 
 The original specification is fetched into `references/specification`. You can read the official documentation at [docs.margo.org](https://docs.margo.org/).
+This demo follows Preview Release 4 (2026-12-15, commit `21f6129`).
+In Preview Release 4 the rules specific to Compose and Helm were split out of the core into deployment technology specifications.
+They are listed in the [Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry), and their sources are fetched into `references/deployment-specification-compose` and `references/deployment-specification-helm`.
 This demo follows these specifications:
 
-- [Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3) 1.0.0-rc.3
-- [Trust Bundle API](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3) 1.0.0-rc.3
+- [Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4) 1.0.0-rc.4
+- [Trust Bundle API](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4) 1.0.0-rc.4
 - [Margo identity and authorization framework (Margo Identity and Authorization Framework)](https://docs.margo.org/specification/identity/identity-framework/)
 - [Management server identity profile](https://docs.margo.org/specification/identity/wfm-identity-profile/)
 - [Application Description](https://docs.margo.org/specification/applications/application-description/) (`margo.yaml`)
-- The Application Package of the [Application Registry](https://docs.margo.org/specification/applications/application-registry/#application-package-manifest) and the [Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure)
+- The Application Package of the [Application Registry](https://docs.margo.org/specification/applications/application-registry/#application-package-manifest)
+- [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/) (what is required of the place where an app runs)
+- [Compose deployment technology specification](https://github.com/margo/deployment-specification-compose/blob/pre-draft/README.md) 1.0.0-rc.4 (`margo.org/deployment/compose`: Profile characteristics, the [Compose Archive structure](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure), collecting observability data)
+- [Helm deployment technology specification](https://github.com/margo/deployment-specification-helm/blob/pre-draft/README.md) 1.0.0-rc.4 (`margo.org/deployment/helm`: Profile characteristics, Helm functions that cannot be used, collecting observability data)
 
 ### The roles involved
 
@@ -118,12 +124,12 @@ Here is what happens at each numbered step in the diagram.
 
 1. The app developer publishes the application package to the registry. At the heart of the package is a description document called the Application Description (`margo.yaml`) ([Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)).
 2. The management server reads the package from the registry and adds it to the catalog ([Retrieving an Application Package](https://docs.margo.org/specification/applications/application-registry/#retrieving-an-application-package)).
-3. The management client reports the device's capabilities (Profile) to the management server: its CPU, memory, supported technologies, and so on ([Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/)).
+3. The management client reports the device's capabilities (Profile) to the management server: its CPU, memory, supported technologies, and so on ([Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/)). The specification calls the place where an app runs a Workload Target. This manual and the UI call it a "device" for plainness.
 4. When the user picks an app from the catalog and decides on the devices and parameters, the management server creates an [ApplicationDeployment](https://docs.margo.org/specification/margo-management-interface/desired-state/#applicationdeployment-yaml-definition), the deployment instruction for one app. It is a document that describes "how to install one app on which device."
-5. For each device, the management server prepares the list of ApplicationDeployments that should be on that device (the [State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)). The management client checks this list periodically.
+5. For each management client, the management server prepares the list of ApplicationDeployments that should be on that device and on any child devices behind it (the [State Manifest](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest)). The management client checks this list periodically.
 6. When the list has changed, the management client receives the new ApplicationDeployments ([Deployment Workflow](https://docs.margo.org/specification/margo-management-interface/desired-state/#deployment-workflow)).
 7. The management client fetches the components from the registry.
-8. Using the fetched components, it installs or removes apps ([Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/)).
+8. Using the fetched components, it installs or removes apps ([Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)).
 9. Finally, it reports the result to the management server as a deployment status ([Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/)).
 
 Two ideas that are characteristic of Margo show up in this flow.
@@ -189,7 +195,7 @@ For monitoring, you can view the metrics of devices that are allowed to export d
 
 Finally, there is a set of verification tools.
 The API playground sends real requests over mutual TLS to the Workload Management API so you can see what the responses mean.
-Specification conformance testing automatically checks 43 requirements of the specification.
+Specification conformance testing automatically checks 45 requirements of the specification.
 The terminal lets you log in to a device from your browser and see whether the app is really running.
 
 And in standalone mode, you can experience each scene of the margo.org user story in order ([Experiencing the user stories](using/user-stories.en.md)).
@@ -323,15 +329,16 @@ The meanings of abbreviations that appear in the specification and the code are 
 | Term | In the UI | Meaning | Specification |
 |---|---|---|---|
 | Application Description (`margo.yaml`) | Application Description | A document that describes the app's name, components, placement constraints, and parameters | [Application Description](https://docs.margo.org/specification/applications/application-description/) |
-| Deployment profile (Deployment Profile) | Deployment profile | Compose or Helm, plus the list of components | [DeploymentProfile attributes](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
+| Deployment profile (Deployment Profile) | Deployment profile | The deployment technology key (Compose or Helm), plus the list of components | [DeploymentProfile attributes](https://docs.margo.org/specification/applications/application-description/#deploymentprofile-attributes) |
 | Placement constraints (Placement Constraints) | Placement constraints | Conditions on the values in the Profile | [PlacementConstraints attributes](https://docs.margo.org/specification/applications/application-description/#placementconstraints-attributes) |
 | ApplicationDeployment (deployment instruction) | ApplicationDeployment | The desired state of one deployment | [ApplicationDeployment YAML definition](https://docs.margo.org/specification/margo-management-interface/desired-state/#applicationdeployment-yaml-definition) |
-| State Manifest (the list of a device's ApplicationDeployments) | State Manifest | The per-device list of ApplicationDeployments and its version number (`manifestVersion`) | [State Manifest endpoints](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
+| State Manifest (the list of a management client's ApplicationDeployments) | State Manifest | The per-client list of ApplicationDeployments and its version number (`manifestVersion`) | [State Manifest endpoints](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-state-manifest) |
 | Deployment status (Deployment Status) | Status report | The state of each ApplicationDeployment as reported by the device | [Deployment Status](https://docs.margo.org/specification/margo-management-interface/deployment-status/) |
-| Workload target (Workload Target) | Device | The place where an app runs. Child devices are written like `gw-01/sensor-a` | [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| Workload Target | Device, child device, target | The place where an app runs. Its ID is the `workloadTargetId`; child devices are written like `gw-01/sensor-a` | [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/), [see-thru gateway](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
+| Deployment technology specification | — | A specification separate from the core that holds the rules of one way to install apps, such as Compose or Helm | [Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry) |
 | Management server (Workload Fleet Manager) | Management server | The management side that distributes apps to devices and collects their status. In this demo, Margo Gateway | [Margo identity and authorization framework](https://docs.margo.org/specification/identity/identity-framework/) |
-| Management client (Workload Fleet Manager Client) | Margo management client | Software inside the device that talks to the management server, installs apps, and reports the results | [Device requirements](https://docs.margo.org/specification/margo-devices/device-requirements/) |
-| Workload Management API | — | The API through which the management server and devices exchange ApplicationDeployments and status reports | [Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.3) |
+| Management client (Workload Fleet Manager Client) | Margo management client | Software inside the device that talks to the management server, installs apps, and reports the results | [Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/) |
+| Workload Management API | — | The API through which the management server and devices exchange ApplicationDeployments and status reports | [Workload Management API](https://docs.margo.org/specification/margo-management-interface/workload-management-api-1.0.0-rc.4) |
 | Certificate issuing service (Margo Identity Service) | — | The role that issues certificates and distributes the trust bundle | [Trust bundle and discovery](https://docs.margo.org/specification/identity/trust-bundle-and-discovery/) |
 | Identity certificate (SPIFFE Verifiable Identity Document) | Identity certificate | An X.509 certificate that carries a SPIFFE ID | [Identity certificate specification](https://docs.margo.org/specification/identity/svids/) |
 | Certificate signing request (Certificate Signing Request) | Certificate signing request | A request asking for a certificate for a key the device generated itself | [Credential acquisition](https://docs.margo.org/specification/identity/credential-provisioning/#acquisition-modes) |

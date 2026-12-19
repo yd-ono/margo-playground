@@ -162,7 +162,7 @@ Vision Inspector は、カメラのあるデバイスでしか動きません（
 「フリート」の「拠点ごとの更新時間帯」で、拠点のデバイスが指示書を確認してよい時間帯を決められます。
 1 台ずつ設定したいときは、デバイスの詳細の「確認の間隔と停止時間」を使います。
 どちらも区分は 3 つにまたがります。
-設定項目そのものは仕様です（[Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）。
+設定項目そのものは仕様です（[Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）。
 まとめて設定するのは管理サーバーの機能で、デバイスへの届け方は独自拡張（`client-config`）です。
 
 更新の進み方は、ポリシーの「一時停止」と「一度に更新する台数」で決めます（区分: 管理サーバーの機能）。
@@ -194,7 +194,7 @@ Line Monitor の同じパッケージが、Compose と Helm の両方のデバ�
 
 フリート管理ソフトのベンダーの願いは「どのアプリ・どのデバイスも管理できる」ことです。
 flightctl モードでは、既存のソフトウェア（flightctl）を Margo 仕様に準拠させる構成を見られます。
-また「仕様準拠テスト」で 43 項目を検査できます。
+また「仕様準拠テスト」で 45 項目を検査できます。
 区分は、準拠テストが仕様、flightctl モードの作りが管理サーバーの機能です。
 
 ### システムインテグレーター

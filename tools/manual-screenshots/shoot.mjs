@@ -11,6 +11,11 @@
 // (the API playground's first request creates its virtual client, the
 // conformance checks run once).
 //
+// A shot with mode: 'flightctl' (or 'standalone') shows a screen that exists
+// only in that deployment mode. It is taken when the demo runs in that mode
+// and skipped otherwise, so a full run in standalone mode leaves the
+// flightctl pictures as they are (switch the mode, then ONLY=<id> to retake).
+//
 // Run with tools/manual-screenshots/run.sh (ONLY=id1,id2 to take some).
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -163,6 +168,18 @@ const SHOTS = [
     marks: [{ text: 'メンテナンスモード（503 を返す）', partial: true, up: 'div' }, { text: 'アクセス回数の制限（429 を返す）', partial: true, up: 'div' }] },
   { id: 'mode', route: '#/mode', height: 1300, clip: { el: '.content', maxH: 1180 },
     marks: [{ text: 'このモードに切り替える', up: 'rh-button' }] },
+
+  // flightctl mode only (installing-flightctl-mode, deploying-applications)
+  // needs an enrollment request that is not approved yet (right after the switch, or after a device is re-enrolled)
+  { id: 'flightctl-enrollment', mode: 'flightctl', route: '#/devices', height: 1000, clip: { el: '.content .panel:has(table.simple)', pad: 28 },
+    marks: ['.content .panel table.simple tbody tr', '.content .panel table.simple tbody tr input[type=text]', { text: '承認', up: 'rh-button' }, { text: '拒否', up: 'rh-button' }] },
+  // needs a deployment that flightctl has applied (the first card of the list is opened)
+  { id: 'flightctl-representation', mode: 'flightctl', route: '#/deployments', height: 1900, clip: { el: '.content', maxH: 1780 },
+    prepare: async h => {
+      await h.p.locator('.content .dep-card, .content a.card, .content .card').first().click(); await h.p.waitForTimeout(2000);
+      await h.click({ text: '裏側の flightctl での表現' });
+    },
+    marks: [{ text: '状態の対応（flightctl → Margo）', up: 'div' }, '.content rh-tab-panel:not([hidden]) .panel:has(> dl.props)', '.content rh-tab-panel:not([hidden]) .grid.cols-2 > :nth-child(1)', '.content rh-tab-panel:not([hidden]) .grid.cols-2 > :nth-child(2)'] },
 ];
 
 // ---- drawing ----
@@ -229,9 +246,15 @@ async function shoot(browser, s, lang) {
   console.log(`${s.id}/${lang}${missing ? ` (${missing} mark(s) missing)` : ''}`);
 }
 
+// the deployment mode the demo runs in (shots with a mode are taken only in it)
+const MODE = await fetch(`${URL}/wfm/v1/info`).then(r => r.json()).then(i => i.mode).catch(() => '');
 const browser = await chromium.launch();
 for (const s of SHOTS) {
   if (ONLY.length && !ONLY.includes(s.id)) continue;
+  if (s.mode && s.mode !== MODE) {
+    console.log(`- ${s.id}: skipped (a ${s.mode}-mode screen; the demo runs in ${MODE || 'an unknown'} mode)`);
+    continue;
+  }
   for (const lang of LANGS) {
     try { await shoot(browser, s, lang); } catch (e) { console.error(`x ${s.id}/${lang}: ${e.message.split('\n')[0]}`); }
   }

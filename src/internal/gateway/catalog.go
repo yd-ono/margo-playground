@@ -21,9 +21,13 @@ func (g *Gateway) RegisterPackage(repo string) (*AppPackage, error) {
 		return nil, fmt.Errorf("repository name is required")
 	}
 	pkg := &AppPackage{Repository: repo, Registry: g.Cfg.RegistryHost, Versions: map[string]*AppVersion{}, RegisteredAt: time.Now()}
+	known := map[string]string{} // version -> manifest digest retrieved earlier
 	g.Store.RLock()
 	if old, ok := g.Store.S.Packages[repo]; ok {
 		pkg.RegisteredAt = old.RegisteredAt
+		for tag, v := range old.Versions {
+			known[tag] = v.ManifestDigest
+		}
 	}
 	g.Store.RUnlock()
 
@@ -64,9 +68,26 @@ func (g *Gateway) RegisterPackage(repo string) (*AppPackage, error) {
 	pkg.Latest = latestVersion(pkg.Versions)
 	g.Store.Lock()
 	g.Store.S.Packages[repo] = pkg
+	// A version that was published again under the same tag (its manifest
+	// digest changed): the deployments made from it follow the new description.
+	var stale []string
+	for id, d := range g.Store.S.Deployments {
+		if d.Repository != repo || d.Phase != "active" {
+			continue
+		}
+		if v, ok := pkg.Versions[d.Version]; ok && known[d.Version] != "" && known[d.Version] != v.ManifestDigest {
+			stale = append(stale, id)
+		}
+	}
 	_ = g.Store.SaveLocked()
 	g.Store.Unlock()
 	g.Events.Add(Event{Channel: "gateway", Summary: fmt.Sprintf("application package %s registered (%d versions)", repo, len(pkg.Versions))})
+	sort.Strings(stale)
+	for _, id := range stale {
+		if _, err := g.UpdateDeployment(id, "", nil); err != nil {
+			g.Events.Add(Event{Channel: "gateway", Summary: fmt.Sprintf("ApplicationDeployment %s could not follow the re-published %s: %v", id, repo, err)})
+		}
+	}
 	return pkg, nil
 }
 

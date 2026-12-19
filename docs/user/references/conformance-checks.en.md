@@ -2,13 +2,13 @@
 
 # Conformance checks reference
 
-The Gateway has 43 built-in conformance checks. Over real mutual TLS connections, they call the Workload Management API and the certificate issuing service (Margo Identity Service) and confirm that they respond as the Margo specification prescribes. This chapter explains how to run the checks and what each one checks.
+The Gateway has 45 built-in conformance checks. Over real mutual TLS connections, they call the Workload Management API and the certificate issuing service (Margo Identity Service) and confirm that they respond as the Margo specification prescribes. This chapter explains how to run the checks and what each one checks.
 
 It is for readers who want to interpret the check results, or who want to know which parts of the specification their own client touches. The implementation is in `src/internal/gateway/conformance.go` (`RunConformance`).
 
 The checks cover only the interfaces defined by the Margo specification. Custom extensions such as zero-touch onboarding and fleets, and features of the management server (Workload Fleet Manager), are out of scope. The same checks run in both modes, because in flightctl mode the Workload Management API and the certificate issuing service work just as they do in standalone mode.
 
-The 43 checks fall into seven areas: 7 for identity and TLS, 10 for profiles, 11 for desired state, 6 for deployment status, 2 for retry semantics, 2 for the trust bundle and discovery, and 5 for credential acquisition.
+The 45 checks fall into seven areas: 7 for identity and TLS, 10 for profiles, 12 for desired state, 7 for deployment status, 2 for retry semantics, 2 for the trust bundle and discovery, and 5 for credential acquisition.
 
 ## How to run the checks
 
@@ -22,8 +22,8 @@ The response contains the number passed, the total, the run time, and an array o
 
 ```json
 {
-  "passed": 43,
-  "total": 43,
+  "passed": 45,
+  "total": 45,
   "at": "2026-12-11T09:30:00Z",
   "results": [
     {"id": "tls-1", "area": "Identity & TLS", "title": "...", "spec": "...", "passed": true, "detail": "...", "exchange": ["..."]}
@@ -98,9 +98,9 @@ This area checks the API through which a device reports its device capabilities 
 | `prof-4` | Duplicate characteristic keys are a semantic error (`422`, with `errors[]`) | [Characteristic Attributes](https://docs.margo.org/specification/margo-management-interface/profiles/#characteristic-attributes), [semantic-error](https://docs.margo.org/specification/problem-types/#semantic-error) |
 | `prof-5` | Unknown specification extensions are ignored and do not cause ingestion to fail | [Specification Extensions](https://docs.margo.org/specification/extensibility/specification-extensions/), [Specification Extensions of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#specification-extensions) |
 | `prof-6` | A child profile whose parent is not registered gets `404 gateway-not-found` | [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) |
-| `prof-7` | see-thru gateway: the parent can be registered first, followed by the child `gw/child` (`201`) | [How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles) |
+| `prof-7` | see-thru gateway: the parent can be registered first, followed by the child sent as `gw%2Fchild` (`201`), which is recorded decoded as `gw/child` | [Route Parameters of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters), [How a see-thru gateway reports profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#how-a-see-thru-gateway-reports-profiles) |
 | `prof-8` | A workloadTargetId with disallowed characters is rejected | [Route Parameters of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) |
-| `prof-9` | `DELETE` of a child profile returns `204`; a nonexistent deployment target returns `404 device-not-found` | [Response Codes of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes) |
+| `prof-9` | `DELETE` of a child profile (`gw%2Fchild`) returns `204`; a nonexistent deployment target returns `404 workload-target-not-found` | [Response Codes of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#response-codes), [workload-target-not-found](https://docs.margo.org/specification/problem-types/#workload-target-not-found) |
 | `map-1` | `PUT` / `DELETE` of a profile mapping (informative) | [Profile Mapping](https://docs.margo.org/specification/margo-management-interface/profile-mapping/#route-and-http-methods) |
 
 ### Desired state
@@ -116,6 +116,7 @@ This area checks the API through which a device receives its desired state (Desi
 | `ds-5` | An unsupported `Accept` gets `406 server-cannot-generate-response` | [Request Headers](https://docs.margo.org/specification/margo-management-interface/desired-state/#request-headers) |
 | `ds-6` | Adding a deployment publishes a higher `manifestVersion` and references to the bundle and deployments | [Response Body Attributes](https://docs.margo.org/specification/margo-management-interface/desired-state/#response-body-attributes) |
 | `ds-7` | Individual YAML: the body's digest matches the digest in the URL, with an `ETag` and immutable caching directives | [Individual Deployment YAML](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-individual-deployment-yaml) |
+| `ds-12` | An ApplicationDeployment names its Workload Target in `metadata.workloadTargetId`; the value equals the (decoded) route used to report the Profile | [Metadata Attributes](https://docs.margo.org/specification/margo-management-interface/desired-state/#metadata-attributes), [Route Parameters of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#route-parameters) |
 | `ds-8` | An unknown digest gets `404 deployment-not-found` | [deployment-not-found](https://docs.margo.org/specification/problem-types/#deployment-not-found) |
 | `ds-9` | Bundle: a gzip tar containing exactly the referenced YAML, with a matching digest | [Deployment Bundle](https://docs.margo.org/specification/margo-management-interface/desired-state/#endpoints-deployment-bundle) |
 | `ds-10` | An unknown bundle digest gets `404 invalid-bundle` | [invalid-bundle](https://docs.margo.org/specification/problem-types/#invalid-bundle) |
@@ -132,6 +133,7 @@ This area checks the API through which a device reports deployment status (Deplo
 | `st-3` | An invalid state value is a semantic error (`422`) | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 | `st-4` | A broken body gets `400 invalid-request` | [Response Codes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#response-codes) |
 | `st-5` | An `adoptedManifestVersion` beyond the published number is rejected (`422`) | [Adopted Manifest Version](https://docs.margo.org/specification/margo-management-interface/deployment-status/#adopted-manifest-version) |
+| `st-7` | `workloadTargetId` is required in a status report (`422` when missing) | [Request Body Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#request-body-attributes) |
 | `st-6` | The overall state reflects the most severe component state | [Status Attributes](https://docs.margo.org/specification/margo-management-interface/deployment-status/#status-attributes) |
 
 ### Retry semantics

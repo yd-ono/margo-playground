@@ -64,6 +64,7 @@ deploy/up.sh                            # Omitting MARGO_MODE gives standalone
 What you do after the build depends on the mode you switched to.
 If you switched to flightctl mode, approve the enrollment requests on the "Devices" page of the UI.
 If you switched to standalone mode, the devices are registered automatically, so there is nothing to do.
+In either direction, the labels you gave a device (`site`, `line`, and so on) stay with the device when it is registered again under the same name. Deployments, policies, and simulated devices are removed, so create them again if you need them.
 
 The VMs, the certificate infrastructure (CAs and keys), the catalog and the registry contents stay. That is why the second and later switches finish quickly.
 

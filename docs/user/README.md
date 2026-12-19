@@ -66,7 +66,7 @@ standalone モードでは、[デバイスを準備する](installing/provisioni
 仕様どおりに動いているかを自分の目で確かめるための道具は 3 つあります。
 [ターミナルでデバイスを確かめる](using/terminal.md) では、ブラウザからデバイスにログインし、アプリの動きを確かめます。
 [API プレイグラウンド](using/api-playground.md) では、ワークロード管理 API に相互 TLS の本物の要求を送ります。
-[仕様準拠テスト](using/conformance-testing.md) は、43 項目を自動で検査します。
+[仕様準拠テスト](using/conformance-testing.md) は、45 項目を自動で検査します。
 
 人に見せる、通しで体験するための文書もあります。
 [ユーザーストーリーを体験する](using/user-stories.md) は、[margo.org のユーザーストーリー](https://margo.org/about/#interoperability)の各場面と、このデモの操作を対応付けます。
@@ -90,7 +90,7 @@ UI が使う north API は [Gateway の管理 API（/wfm/v1）](references/north
 
 動いている様子を読み解くための資料もあります。
 [デプロイの状態とエラーコード](references/deployment-statuses.md) は Deployment Status の状態とエラーを、[イベント（通信モニター）](references/events.md) は通信モニターに出るイベントを、[メトリクス](references/metrics.md) は集めるメトリクスを説明します。
-[仕様準拠テストの項目](references/conformance-checks.md) には、43 項目の検査内容があります。
+[仕様準拠テストの項目](references/conformance-checks.md) には、45 項目の検査内容があります。
 
 証明書と安全性については、[証明書の構成](references/certificate-architecture.md) が CA と証明書の関係を、[セキュリティ上の注意](references/security-guidelines.md) がデモ環境で気をつけることを説明します。
 最後に、[Margo 仕様要件と実装の対応](references/spec-compliance.md) では、仕様の要件ごとの実装状況を確かめられます。

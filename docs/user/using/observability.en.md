@@ -79,13 +79,14 @@ The following table lists the kinds and where they come from. Use it as a guide 
 The default telemetry defined by the specification is listed in [Workload Observability Default Telemetry](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#workload-observability-default-telemetry).
 
 On Kubernetes devices, app metrics get labels automatically.
-`k8sattributes` adds `k8s_namespace_name`, `k8s_pod_name`, `k8s_deployment_name` and others ([Kubernetes Attributes Processor](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes-attributes-processor)).
+`k8sattributes` adds `k8s_namespace_name`, `k8s_pod_name`, `k8s_deployment_name` and others ([Kubernetes Attributes Processor](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-attributes-processor)).
 This lets you tell which Pod a metric came from.
 
 ## Reported collector information
 
 The "Profile otelCollector" section of the page shows whether each device has a collector.
-This is the value the device reported in `margo.org/services.otelCollector` in its Profile ([Services](https://docs.margo.org/specification/margo-management-interface/profiles/#services)).
+This is the value the device reported in `otelCollector` of the characteristic `x-margo-demo/services` in its Profile.
+This characteristic is defined by this Playground. The specification requires an OpenTelemetry collector on every Workload Target that hosts workloads, but it defines no Profile field for reporting it ([Workload Target Requirements](https://docs.margo.org/specification/workload-targets/workload-target-requirements/)).
 
 How the value is determined depends on the mode.
 In standalone mode, the device's client decides it by checking whether it can reach the collector.

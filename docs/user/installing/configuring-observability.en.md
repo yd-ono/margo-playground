@@ -51,7 +51,8 @@ The configuration has three stages: receivers, processors and the exporter.
 
 The receivers accept `otlp` from apps (gRPC 4317, HTTP 4318).
 In addition, `hostmetrics` collects CPU, memory, load, file system and network metrics every 30 seconds, and `podman_stats` collects container statistics.
-Container statistics are something the specification requires of Compose devices ([Compose-based Devices](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#compose-based-devices)).
+Host metrics are something the core specification requires of every Workload Target ([General](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#general)).
+Container statistics are something the Compose deployment technology specification requires ([Compose Platform Observability Requirements](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#compose-platform-observability-requirements)).
 
 The processors add the `margo.device.id` attribute with `resource` and group data with `batch`.
 Thanks to this attribute, you can still tell which device the data came from after it has been gathered centrally.
@@ -94,7 +95,7 @@ It injects the in-cluster collector `http://otlp.margo-observability.svc:4318` i
 ## Kubernetes devices
 
 On Kubernetes devices, you will want to collect not just host statistics but also the state of the cluster and its Pods.
-That is what the Helm chart `platform/charts/margo-otel-k8s` is for. It is installed on Kubernetes devices as one of the device owner's platform components (for the specification's requirements, see [Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes)).
+That is what the Helm chart `platform/charts/margo-otel-k8s` is for. It is installed on Kubernetes devices as one of the device owner's platform components (for the specification's requirements, see [Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements)).
 
 The chart is published to the registry as `oci://192.168.150.1:5050/margo/platform/charts/margo-otel-k8s:0.1.1`.
 The following table lists the values the chart accepts.

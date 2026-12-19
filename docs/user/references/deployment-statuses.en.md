@@ -90,11 +90,13 @@ Use the table below to look up the meaning of codes you see in the UI or the API
 | `UNHEALTHY` | Component | A container's health check is `unhealthy` | standalone |
 | `CrashLoopBackOff`, `ImagePullBackOff`, `ErrImagePull` | Component | A Pod of a Helm deployment entered this waiting reason (the Kubernetes reason is used as the code as is) | standalone |
 | `INSTALL_FAILED` | Component | standalone: installation by the client itself (fetching the component, `podman-compose up`, `helm upgrade --install`) failed. This includes specifying Helm for a device without Kubernetes, and unsupported deployment technologies. Subsequent components are not installed. flightctl: flightctl's device update failed (`updated.status` is `OutOfDate` and `info` describes the failure) | Both |
-| `FLEET_MANAGER_REJECTED` | Component | The adapter could not pass the deployment to flightctl: flightctl rejected the device spec, the component could not be fetched or converted, the deployment was for a child device (`/` in `deviceId`), and so on | flightctl |
-| `NO_ELIGIBLE_CHILD` | Overall | With autonomous placement (`deviceId` is `<gw>/*`), no reachable child device satisfies the placement constraints | standalone (see-thru gateway) |
+| `FLEET_MANAGER_REJECTED` | Component | The adapter could not pass the deployment to flightctl: flightctl rejected the device spec, the component could not be fetched or converted, the deployment was for a child device (`/` in `workloadTargetId`), and so on | flightctl |
+| `NO_ELIGIBLE_CHILD` | Overall | With autonomous placement (`workloadTargetId` is `<gw>/*`), no reachable child device satisfies the placement constraints | standalone (see-thru gateway) |
 | `UNSUPPORTED_TECHNOLOGY` | Overall | A deployment for a child device uses something other than Compose | standalone (see-thru gateway) |
 
-The error's `source` depends on where it came from: the gateway's ID for errors raised by a see-thru gateway, and the component name for component errors.
+The error's `source` depends on where it came from: the gateway's `workloadTargetId` for errors raised by a see-thru gateway, and the component name for component errors.
+
+Every status report carries `workloadTargetId`, which names the Workload Target the report is about. For a child device it is the ID with its hierarchy, such as `gw-01/sensor-a`. When autonomous placement (`<gw>/*`) could not select a child, this demo puts the gateway's own ID there.
 
 See-thru gateways are not available in flightctl mode. Therefore errors involving child devices (`NO_ELIGIBLE_CHILD`, `UNSUPPORTED_TECHNOLOGY`, `101`–`103`) do not occur there.
 
@@ -102,9 +104,9 @@ See-thru gateways are not available in flightctl mode. Therefore errors involvin
 
 A see-thru gateway receives apps on behalf of its child devices. Sometimes, something prevents it from delivering to a child device. The Margo specification reserves three numeric codes for such gateway-generated errors (see [Reserved codes for gateway-generated errors](https://docs.margo.org/specification/margo-management-interface/deployment-status/#reserved-codes-for-gateway-generated-errors) in the specification; the implementation is `src/pkg/margo/types.go`).
 
-`101` (constant `ErrCodeUnknownChild`) means the child device ID is unknown ("Unknown child device ID"). In this demo, it occurs when a client that is not acting as a gateway receives a deployment whose `deviceId` contains `/`. The same applies when the parent is not the client itself, or when the specified child is not in `children`.
+`101` (constant `ErrCodeUnknownChild`) means the child device ID is unknown ("Unknown child Workload Target ID"). In this demo, it occurs when a client that is not acting as a gateway receives a deployment whose `workloadTargetId` contains `/`. The same applies when the parent is not the client itself, or when the specified child is not in `children`.
 
-`102` (constant `ErrCodeChildUnreachable`) means the child device cannot be reached ("Child device unreachable"). It occurs when the specified child device has `reachable` set to `false`.
+`102` (constant `ErrCodeChildUnreachable`) means the child device cannot be reached ("Child Workload Target unreachable"). It occurs when the specified child device has `reachable` set to `false`.
 
 `103` (constant `ErrCodeAutonomousNotSupported`) means autonomous placement is not supported. This demo only defines the constant. The demo's gateway supports autonomous placement, so it never emits this code.
 
@@ -159,7 +161,7 @@ For a deployment being deleted, the adapter uses the current `manifestVersion`, 
 
 The Gateway does not pass every deployment to flightctl as is.
 
-A deployment that skipped the management server's placement check with `force` and does not satisfy the placement constraints is not put into the flightctl device spec. In that case, "withheld" is recorded in `southbound.error`. Deployments for child devices (`/` in `deviceId`) are not put into flightctl either, and `southbound.error` records that "a see-thru gateway management client (standalone mode) is required".
+A deployment that skipped the management server's placement check with `force` and does not satisfy the placement constraints is not put into the flightctl device spec. In that case, "withheld" is recorded in `southbound.error`. Deployments for child devices (`/` in `workloadTargetId`) are not put into flightctl either, and `southbound.error` records that "a see-thru gateway management client (standalone mode) is required".
 
 When flightctl rejects the device spec with `400`, the Gateway removes only the rejected deployment, applies the rest, and records it in `southbound.error`. When a client is retired (`retired`), the device spec is not updated, and running workloads are left as they are.
 

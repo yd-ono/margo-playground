@@ -332,7 +332,7 @@ func (g *Gateway) apiClaim(w http.ResponseWriter, r *http.Request) error {
 		if id == "" {
 			id = clientNameFor(req.ClientPrefix, s)
 		}
-		if !spiffe.ValidSegment(id) || !margo.ValidDeviceID(id) {
+		if !spiffe.ValidSegment(id) || !margo.ValidWorkloadTargetID(id) {
 			return &APIError{Status: 422, Msg: "invalid client id " + id}
 		}
 		k := claimKey(req.Manufacturer, s)

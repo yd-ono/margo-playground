@@ -36,7 +36,7 @@ flowchart LR
 
 A policy simply creates an ordinary deployment instruction for each device that matches its conditions. So what the device sees is always its usual State Manifest, and no special mechanism is needed on the device side. That is the beauty of this design.
 
-Let's also place the other features. The update window per site puts the specification's [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) settings (polling interval, time windows, downtime) onto all the devices of a site at once. The settings themselves follow the specification, and they are delivered to devices through the standalone-mode vendor extension `client-config`. Deployment patterns (`x-margo-demo-deployment-pattern`) and the device simulator are extensions specific to this demo.
+Let's also place the other features. The update window per site puts the specification's [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) settings (polling interval, time windows, downtime) onto all the devices of a site at once. The settings themselves follow the specification, and they are delivered to devices through the standalone-mode vendor extension `client-config`. Deployment patterns (`x-margo-demo-deployment-pattern`) and the device simulator are extensions specific to this demo.
 
 ## Grouping devices with labels
 
@@ -200,7 +200,7 @@ An import can also be refused. A document whose `kind` is not `x-margo-demo-depl
 
 A scale like "500 devices to factories around the world" is hard to try with real hardware. The device simulator provides simulated devices so you can experience that scale. It is available in standalone mode.
 
-You operate it from "Device simulator (scale)" on the "Zero-touch onboarding" screen of the UI.
+You operate it from "Lightweight simulator (scale)" on the "Zero-touch onboarding" screen of the UI.
 
 1. Enter the "Count" (1 to 200), the "Site" (required), and the "Line" (optional), then click "Claim and power on".
 2. The management server trusts the CA of the simulated manufacturer "Kestrel Edge Systems (simulated)", claims serial numbers such as `KE-<site>-0001`, and powers on the devices.
@@ -214,7 +214,7 @@ On the wire, a simulated device is a real Margo management client. It onboards t
 
 The Profile it reports is Compose support, 4 cores, 6 GiB of memory, 48 GiB of storage, and Ethernet. It checks its State Manifest roughly every 10 seconds. When it does, it performs `If-None-Match`, matches the ETag against the digest of the body, and checks that `manifestVersion` increases, just like a real client, and it also verifies the digest of the deployment instruction YAML. For deployment status, it reports `installing` and then `installed` about 4 seconds later; for removal, `removing` and then `removed`.
 
-It does not run containers, though. Installation is simulated. It does not support Helm (its Profile lists only Compose) and reports no peripherals such as cameras. It also does not read the vendor extension `client-config`, so polling windows and downtime settings have no effect.
+It does not run containers, though. Installation is simulated. It does not support Helm (its Profile lists only Compose) and reports no peripherals such as cameras. From the vendor extension `client-config` it reads only the request to renew its certificate. Polling windows and downtime settings have no effect. It refreshes its Trust Bundle like a real client and follows renewal requests, so the simulated devices come along when you [rotate the root CA](managing-identity.en.md#rotating-the-root-ca).
 
 The simulator runs as the container `margo-device-sim` and keeps its state in `.state/margo/sim` ([Components](../references/components.en.md#margo-device-sim)). If the screen shows "Simulator not reachable.", restart it with `deploy/30-margo.sh --only sim`.
 
@@ -222,7 +222,9 @@ The simulator runs as the container `margo-device-sim` and keeps its state in `.
 
 Flightctl mode is a setup that makes existing software (flightctl) conform to the Margo specification. The devices have no Margo management client.
 
-Policies, labels, per-site health, and deployment patterns are designed to work in flightctl mode too, because what a policy creates is an ordinary deployment. However, they have been verified only in standalone mode.
+Policies, labels, per-site health, and deployment patterns work in flightctl mode too, because what a policy creates is an ordinary deployment. Staged rollouts, pause and resume, and raising the version behave the same way.
+
+There is one thing to watch. A device that was registered in standalone mode and is not enrolled with flightctl (such as edge-03, the zero-touch VM that is shut down by the switch) stays in the list as "Unknown". If its labels match, a policy targets it as well, and its deployment stays pending. In a staged rollout that device keeps occupying one slot of the wave. To leave it out, change its labels or decommission the device.
 
 The update window per site, on the other hand, is not available, because there is no Margo client on the devices to honor the window. The device simulator is not available either.
 

@@ -150,7 +150,7 @@ sequenceDiagram
 インストールスクリプトは `GET /wfm/v1/clients/{id}/bootstrap` で配られ、Margo クライアントと OTEL コレクターを systemd（Quadlet）で起動します。
 
 クライアントは身元証明書で管理サーバー（`spiffe://margo.demo/margo/wfm/flightctl-wfm`）と相互 TLS 接続し、相手が本物の管理サーバーであることを確かめます（[管理クライアントによる識別](https://docs.margo.org/specification/identity/wfm-identity-profile/#recognition-by-the-wfm-client)）。
-報告される Profile には、nameplate、cpu、memory、storage、interfaces、services、deployment/compose・helm などが入ります（[Common Characteristics](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics)）。
+報告される Profile には、deployment/compose・helm、cpu、memory、storage、peripherals、interfaces などが入ります。何を報告するかは、デプロイ技術ごとの仕様が決めています（[Deployment Technology Specifications Registry](https://docs.margo.org/deployment-technology-specifications/registry)）。
 
 gw-01 は see-thru gateway なので、報告の内容が少し違います。
 自分はアプリを動かさないので空の能力を報告し、あわせて子の `gw-01/sensor-a`・`gw-01/sensor-b` を報告します（[See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways)）。
@@ -163,7 +163,7 @@ gw-01 は see-thru gateway なので、報告の内容が少し違います。
 flightctl モードでは、デバイスは flightctl の仕組みで登録され、Margo の Profile はアダプターが作ります。
 
 1. VM は cloud-init で flightctl エージェントを入れ、Gateway が発行した登録設定で flightctl に登録申請を出します。
-2. 「デバイス」の「登録申請」で管理サーバーのクライアント ID を指定して「承認」します。役割は常に device です。「管理サーバーの設定」の「登録申請の自動承認」も使えます。
+2. 「デバイス」の「承認待ちの登録申請」で管理サーバーのクライアント ID を指定して「承認」します。役割は常に device です。「管理サーバーの設定」の「登録申請の自動承認」も使えます。
 3. デバイス詳細の「プロファイル（能力）」に、アダプターが導出した能力が表示されます。
 
 Profile の元になる情報は、デバイス所有者の設定で集めます。
@@ -210,7 +210,7 @@ flightctl モードの「裏側の flightctl での表現」では、生成し�
 - Hello World を Compose で edge-01 に入れ、`http://192.168.150.11:<hostPort>` で応答を見せます。
 - Line Monitor を Compose（2 部品、`env_file` 付き Compose Archive）で edge-01 に入れ、部品のインストール順を見せます。
 - Line Monitor を Helm で edge-02（MicroShift）に入れ、`http://192.168.150.12:<nodePort>` を開きます。同じパッケージが別の方式で動くことが伝わります。
-- Vision Inspector を Compose で gw-01/\* に入れます（standalone）。カメラを持つ子をゲートウェイが選び、報告の `deviceId` が `gw-01/sensor-a` になります（[Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)）。
+- Vision Inspector を Compose で gw-01/\* に入れます（standalone）。カメラを持つ子をゲートウェイが選び、報告の `workloadTargetId` が `gw-01/sensor-a` になります（[Example: Gateway Autonomous Deployment Specification](https://docs.margo.org/specification/margo-management-interface/desired-state/#example-gateway-autonomous-deployment-specification)）。
 
 なかでも Line Monitor を Helm で edge-02 に入れる組み合わせは、「一度作れば、どのデバイスでも動く」を目で見せられる場面です。
 
@@ -247,7 +247,7 @@ Helm の部品の `timeout` を超えたときは `TIMEOUT`、コンテナが異
 
 コードの一覧は [デプロイの状態とエラーコード](../references/deployment-statuses.md) を参照してください。
 
-## 6. Extended device downtime
+## 6. 管理クライアントの長い停止時間
 
 工場のデバイスには、通信してほしくない時間帯があります。
 この章では、デバイスが管理サーバーと通信する間隔と時間帯、停止時間を決める仕組みを見せます。
@@ -259,7 +259,7 @@ Helm の部品の `timeout` を超えたときは `TIMEOUT`、コンテナが異
 3. 「通信モニター」で、停止時間中にそのデバイスの通信が止まることを見せます。
 
 設定はベンダー拡張 `client-config` でクライアントに届きます。
-停止時間中、クライアントは管理サーバーと一切通信しません（[Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）。
+停止時間中、クライアントは管理サーバーと一切通信しません（[Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）。
 すぐに試したいときは、「今から 5 分間の停止を追加」を押してください。
 
 ## 7. 証明書と信頼
@@ -355,7 +355,7 @@ flowchart LR
 
 edge-02（MicroShift）では、Kubernetes ならではの計測も見せられます。
 edge-02 にはクラスタ内コレクター（`margo-otel-k8s`、名前空間 `margo-observability`）を置きます。standalone ではクライアントが `helm` で入れ、flightctl モードでは flightctl の Helm アプリとして入れます。
-このコレクターは、`k8s_cluster`（クラスタ）、`k8s_events`（イベント）、`kubeletstats`（ノード・Pod・コンテナ）、`k8sattributes`（メタデータ）を既定の設定で使います（[Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes)）。
+このコレクターは、`k8s_cluster`（クラスタ）、`k8s_events`（イベント）、`kubeletstats`（ノード・Pod・コンテナ）、`k8sattributes`（メタデータ）を既定の設定で使います（[Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements)）。
 Pod には MutatingAdmissionPolicy が OTLP の変数を注入し、送り先はクラスタ内コレクター（`http://otlp.margo-observability.svc:4318`）になります。
 
 edge-02 の送信をオンにすると、Prometheus に `k8s_*`・`container_*` が届きます。
@@ -378,7 +378,7 @@ Gateway が専用の検査用クライアント（独自の身元証明書）で
 - 再試行: 503/429
 - 証明書発行サービス: discovery、bundle、証明書の発行申請による発行・更新、不正な証明書の発行申請の拒否
 
-画面には 43 項目の結果と、要求・応答が表示されます。詳しくは [仕様準拠テスト](conformance-testing.md) を参照してください。
+画面には 45 項目の結果と、要求・応答が表示されます。詳しくは [仕様準拠テスト](conformance-testing.md) を参照してください。
 
 ## 11. ユーザーストーリー（プラントオペレーターの 1 日）
 
@@ -407,7 +407,7 @@ flowchart TD
 1. 2 社のアプリ: 「アプリカタログ」で Line Monitor（Kaizen Analytics）と Vision Inspector（OptiSense Vision）を開きます（どちらも架空の会社）。ベンダー名は Application Description の `metadata.catalog.organization` から表示されることを伝えます。
 2. テストラインの PoC: `deploy/70-ztp-device.sh` で edge-03 を起動します（予約なし）。「受け入れ待ちのデバイス」に `NS-EC300-...` が現れたら、名前 `edge-03`、`site=Tokyo`、`line=test-line` で「受け入れる」を押します。数十秒で、edge-03 がデバイス一覧に「ゼロタッチ」のタグ付きで現れます。通信モニターの `mis` には、受け入れ前の `403`（`device-not-claimed`）と受け入れ後の `ZTP` のイベントが並びます。
 3. 続けて「フリート」→「ポリシーを作成」で、対象のライン `test-line`、アプリ Hello World 1.1.0（または Line Monitor）、一度に更新する台数 1 を選び、「保存して展開」を押します。edge-03 にデプロイが作られ、「ターミナル」で `curl` するとアプリが応答します。
-4. 全工場へ展開: 「デバイスシミュレーター（規模の体験）」で、`site=Osaka`・`line=line-2` を 10 台、`site=Nagoya`・`line=line-1` を 6 台、「購入して電源を入れる」を押します。模擬デバイスは自分で登録し、「拠点ごとの状態」に Osaka 10 台、Nagoya 6 台が並びます。
+4. 全工場へ展開: 「軽量シミュレーター（規模の体験）」で、`site=Osaka`・`line=line-2` を 10 台、`site=Nagoya`・`line=line-1` を 6 台、「購入して電源を入れる」を押します。模擬デバイスは自分で登録し、「拠点ごとの状態」に Osaka 10 台、Nagoya 6 台が並びます。
 5. 続けて「フリート」で、`site=Osaka` を対象に Line Monitor 2.1.0（Compose、一度に更新する台数 4）のポリシーを作ります。4 台ずつ順に稼働中になる様子を、ポリシーの進み具合と「デバイスごとの状態」で見せます。
 6. 段階的な更新: ポリシーの「編集 / バージョンアップ」で 2.2.0 に上げます。4 台ずつ順に入れ替わります。失敗があれば自動で一時停止すること、「一時停止」「再開」で手で止められることを説明します。
 7. シングルペイン: 「拠点ごとの状態（シングルペイン）」を見せます。オンライン台数、状態別のデプロイ数、動いているバージョンが一か所にまとまっています。

@@ -168,7 +168,7 @@ export const fleetPage = {
 
       <div class="grid cols-2">
         <div class="panel"><h3>${tr('拠点ごとの更新時間帯', 'Update window per site')}</h3>
-          ${specNote(html`<p>${tr('Margo の Extended device downtime（確認の間隔・時間帯・停止時間）を、拠点のデバイスにまとめて設定します。デバイスはこの時間帯にだけ指示書を確認するので、「いつ更新を受け取るか」を拠点ごとに決められます。', 'Applies Extended device downtime settings (polling period) to every device of a site: control when each site receives updates.')}</p>`, ['api-requirements §Extended device downtime'])}
+          ${specNote(html`<p>${tr('Margo の Extended Workload Fleet Manager Client Downtime（確認の間隔・時間帯・停止時間）を、拠点のデバイスにまとめて設定します。デバイスの管理クライアントはこの時間帯にだけ指示書を確認するので、「いつ更新を受け取るか」を拠点ごとに決められます。', 'Applies Extended Workload Fleet Manager Client Downtime settings (polling period) to every device of a site: control when each site receives updates.')}</p>`, ['api-requirements-and-security §downtime'])}
           ${isFctl() ? html`<p class="small muted">${tr('flightctl モードでは使えません（デバイスに Margo クライアントがないため）。', 'Not available in flightctl mode.')}</p>` : html`
           <div class="row"><label class="field"><span class="lbl">${tr('拠点', 'Site')}</span><select @change=${e => { siteForm.site = e.target.value; }}><option value="">${tr('すべて', 'all')}</option>${(labels.site || []).map(s => html`<option ?selected=${s === siteForm.site}>${s}</option>`)}</select></label>
             <label class="field"><span class="lbl">${tr('開始', 'From')}</span><input type="time" .value=${siteForm.start} @input=${e => { siteForm.start = e.target.value; }}></label>

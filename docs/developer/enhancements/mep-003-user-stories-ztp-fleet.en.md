@@ -108,7 +108,7 @@ Several features are built on top of these policies.
 
 For staged rollout, `batchSize` splits devices into groups. The next group starts only after the previous one reaches `installed`, and the rollout pauses automatically on failure.
 
-State per site is available from `GET /wfm/v1/fleet`. Per-site update windows are set with `PUT /wfm/v1/fleet/settings`, which applies the Extended device downtime settings ([specification](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)) in bulk. Labels are edited with `PUT /wfm/v1/clients/{id}/labels`.
+State per site is available from `GET /wfm/v1/fleet`. Per-site update windows are set with `PUT /wfm/v1/fleet/settings`, which applies the Extended Workload Fleet Manager Client Downtime settings ([specification](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)) in bulk. Labels are edited with `PUT /wfm/v1/clients/{id}/labels`.
 
 For system integrators, deployment patterns are provided. A policy can be exported as `x-margo-demo-deployment-pattern` and imported in another environment. Imported policies are created in the paused state.
 
@@ -154,7 +154,7 @@ First, zero-touch onboarding is a custom extension. It has no interoperability w
 
 Next, automatic acceptance carries risk. It accepts any device that holds the manufacturer's factory certificate, no matter who owns it.
 
-In addition, simulated devices do not read the `client-config` extension. So the effect of per-site update windows can only be verified on physical devices.
+In addition, simulated devices read only the request to renew their certificate from the `client-config` extension. So the effect of per-site update windows can only be verified on physical devices.
 
 Finally, flightctl mode has not been verified. Fleet policies are built to work in flightctl mode too, but only standalone mode was verified.
 

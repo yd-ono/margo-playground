@@ -108,7 +108,7 @@ flowchart LR
 
 段階的な展開では、`batchSize` でデバイスを組に分けます。前の組が `installed` になってから次に進み、失敗があれば自動で一時停止します。
 
-拠点ごとの状態は `GET /wfm/v1/fleet` で見られます。拠点ごとの更新時間帯は `PUT /wfm/v1/fleet/settings` で決め、Extended device downtime の設定（[仕様](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)）をまとめて入れます。ラベルは `PUT /wfm/v1/clients/{id}/labels` で編集します。
+拠点ごとの状態は `GET /wfm/v1/fleet` で見られます。拠点ごとの更新時間帯は `PUT /wfm/v1/fleet/settings` で決め、Extended Workload Fleet Manager Client Downtime の設定（[仕様](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)）をまとめて入れます。ラベルは `PUT /wfm/v1/clients/{id}/labels` で編集します。
 
 システムインテグレーター向けには、デプロイパターンを用意します。ポリシーを `x-margo-demo-deployment-pattern` として書き出し、別の環境で読み込めます。読み込んだポリシーは、一時停止の状態で作ります。
 
@@ -154,7 +154,7 @@ UI には、新しい画面を 2 つ加えます。「フリート」（`#/fleet
 
 次に、自動受け入れには危うさがあります。メーカーの出荷時証明書を持つデバイスなら、誰のものでも受け入れてしまいます。
 
-さらに、模擬デバイスは `client-config` 拡張を読みません。そのため、拠点ごとの更新時間帯の効果は実機でしか確かめられません。
+さらに、模擬デバイスが `client-config` 拡張から読むのは、証明書の更新の指示だけです。そのため、拠点ごとの更新時間帯の効果は実機でしか確かめられません。
 
 最後に、flightctl モードは確かめていません。フリートのポリシーは flightctl モードでも動く作りですが、確かめたのは standalone モードだけです。
 

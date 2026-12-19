@@ -6,7 +6,7 @@ import { paramForm, initialValues, validateAll, coerce } from './params.js';
 
 let listFilter = '';
 
-const sbTag = d => !isFctl() ? (d.deviceId.includes('/') ? html`<rh-tag color="purple" variant="outline" compact>${tr('ゲートウェイに任せています', 'delegated to gateway')}</rh-tag>` : nothing) :
+const sbTag = d => !isFctl() ? (d.workloadTargetId.includes('/') ? html`<rh-tag color="purple" variant="outline" compact>${tr('ゲートウェイに任せています', 'delegated to gateway')}</rh-tag>` : nothing) :
   d.southbound?.error ? html`<rh-tag color="red" compact title=${d.southbound.error}>${tr('flightctl への反映待ち', 'flightctl withheld')}</rh-tag>` :
   d.southbound?.synced ? html`<rh-tag color="blue" variant="outline" compact>flightctl ✓</rh-tag>` : html`<rh-tag compact>${tr('反映待ち', 'pending')}</rh-tag>`;
 
@@ -41,7 +41,7 @@ export const listPage = {
           ${profileKeyTag(d.profileKey)}</div>
         ${lifecycle(d.status?.status?.state, d.phase)}
         ${d.status?.status?.error?.code ? html`<div class="small" style="color:#b1380b"><b>[${d.status.status.error.code}]</b> ${d.status.status.error.message}</div>` : nothing}
-        <div class="statline"><span><rh-icon set="ui" icon="server"></rh-icon> <b class="mono">${d.deviceId}</b>${d.status?.deviceId && d.status.deviceId !== d.deviceId ? html` → <b class="mono">${d.status.deviceId}</b>` : nothing}</span></div>
+        <div class="statline"><span><rh-icon set="ui" icon="server"></rh-icon> <b class="mono">${d.workloadTargetId}</b>${d.status?.workloadTargetId && d.status.workloadTargetId !== d.workloadTargetId ? html` → <b class="mono">${d.status.workloadTargetId}</b>` : nothing}</span></div>
         <div class="row small">${(d.status?.components || []).map(c => html`<span class="kv-chip" title=${c.state}><span class="status-dot ${c.state === 'installed' ? 'ok' : c.state === 'failed' ? 'bad' : 'warn'}"></span>${c.name}</span>`)}</div>
         <div class="foot">${stateTag(d.phase === 'deleting' && !d.status ? 'removing' : d.status?.status?.state, { compact: true })}${sbTag(d)}
           <span class="tiny muted grow" style="text-align:right">${d.status ? `adopted v${d.status.adoptedManifestVersion} · ` : ''}${ago(d.statusAt?.startsWith('0001') ? d.updatedAt : d.statusAt)}</span></div>
@@ -90,7 +90,7 @@ export const detailPage = {
         <div class="grid cols-2" style="align-items:center">
           <div>${lifecycle(d.status?.status?.state, d.phase, true)}</div>
           <dl class="props">
-            <dt>${tr('デプロイ先', 'Target')}</dt><dd class="mono">${d.deviceId}${d.status?.deviceId && d.status.deviceId !== d.deviceId ? html` → <b>${d.status.deviceId}</b>` : nothing}</dd>
+            <dt>${tr('デプロイ先', 'Target')}</dt><dd class="mono">${d.workloadTargetId}${d.status?.workloadTargetId && d.status.workloadTargetId !== d.workloadTargetId ? html` → <b>${d.status.workloadTargetId}</b>` : nothing}</dd>
             <dt>${tr('クライアント', 'Client')}</dt><dd><a href=${'#/devices/' + d.clientId}>${d.clientId}</a></dd>
             <dt>${tr('最終報告', 'Last report')}</dt><dd>${fmtTime(d.statusAt)} <span class="small muted">(adoptedManifestVersion ${d.status?.adoptedManifestVersion ?? '—'})</span></dd>
           </dl>
@@ -111,8 +111,8 @@ export const detailPage = {
       <rh-tabs>
         <rh-tab slot="tab">${tr('状態', 'Status')}</rh-tab>
         <rh-tab-panel>
-          ${specNote(html`<p>${tr('デバイスは状態が変わるたびに POST /api/v1/deployments/{id}/status で報告します。アプリ全体の状態は、部品（コンポーネント）ごとの状態から決まります。adoptedManifestVersion は、デバイスが実行している指示書一覧のバージョンです。',
-            'The device client reports every change with POST /api/v1/deployments/{id}/status. The overall state aggregates component states; adoptedManifestVersion is the manifest version the client adopted.')}</p>`, ['deployment-status'])}
+          ${specNote(html`<p>${tr('デバイスは状態が変わるたびに POST /api/v1/deployments/{id}/status で報告します。アプリ全体の状態は、部品（コンポーネント）ごとの状態から決まります。adoptedManifestVersion は、デバイスが実行している指示書一覧のバージョンです。workloadTargetId は、どのデプロイ先（仕様の用語では Workload Target）についての報告かを示す必須の項目で、ゲートウェイは配下の機器を「ゲートウェイ/機器名」で書きます。',
+            'The device client reports every change with POST /api/v1/deployments/{id}/status. The overall state aggregates component states; adoptedManifestVersion is the manifest version the client adopted. The required workloadTargetId names the Workload Target hosting the deployment; a see-thru gateway writes a child as gateway/child.')}</p>`, ['deployment-status'])}
           <div class="grid cols-2">
           <div class="panel"><h4>${tr('コンポーネント', 'Components')}</h4>
             ${d.status ? html`<table class="simple"><thead><tr><th>${tr('コンポーネント', 'Component')}</th><th>${tr('状態', 'State')}</th><th>${tr('エラー', 'Error')}</th></tr></thead><tbody>
@@ -123,7 +123,7 @@ export const detailPage = {
           <div class="panel"><h4>${tr('状態の履歴', 'Status history')}</h4>
             ${!d.statusHistory?.length ? html`<p class="muted">—</p>` : html`<div class="timeline">${d.statusHistory.slice().reverse().slice(0, 30).map(h => html`<div class="t ${h.state}">
               <div class="row">${stateTag(h.state, { compact: true })}<span class="small">adopted v${h.adoptedManifestVersion}</span><span class="tiny muted">${fmtTime(h.at)}</span></div>
-              <div class="tiny mono">${h.components}${h.deviceId ? ` · ${h.deviceId}` : ''}</div>${h.error ? html`<div class="tiny" style="color:#b1380b">${h.error}</div>` : nothing}</div>`)}</div>`}
+              <div class="tiny mono">${h.components}${h.workloadTargetId ? ` · ${h.workloadTargetId}` : ''}</div>${h.error ? html`<div class="tiny" style="color:#b1380b">${h.error}</div>` : nothing}</div>`)}</div>`}
           </div></div></rh-tab-panel>
 
         <rh-tab slot="tab">${tr('設定内容と YAML', 'Configuration & YAML')}</rh-tab>
@@ -141,7 +141,7 @@ export const detailPage = {
 
         <rh-tab slot="tab">${tr('デバイスへの届け方（State Manifest）', 'Desired state')}</rh-tab>
         <rh-tab-panel>
-          ${specNote(html`<p>${tr('管理サーバーはデバイスごとに 1 つの「指示書一覧（State Manifest）」を公開します。デプロイが追加・変更・削除されるたびにバージョンが上がり、各指示書は「ID + ダイジェスト」の URL で示されます。削除は、一覧から消すことでデバイスに伝わります。',
+          ${specNote(html`<p>${tr('管理サーバーは、デバイスの管理クライアントごとに 1 つの「指示書一覧（State Manifest）」を公開します。ゲートウェイは、配下の機器の分もまとめて 1 つの一覧で受け取ります。デプロイが追加・変更・削除されるたびにバージョンが上がり、各指示書は「ID + ダイジェスト」の URL で示されます。削除は、一覧から消すことでデバイスに伝わります。',
             'The management server publishes one State Manifest per client. Each change increases manifestVersion; deployments are referenced by id + digest. Removal is signalled by absence.')}</p>`, ['desired-state §State Manifest'])}
           <div class="grid cols-2"><div class="panel"><dl class="props">
             <dt>${tr('現在のダイジェスト', 'Current digest')}</dt><dd class="mono small break">${d.digest}</dd>
@@ -186,12 +186,12 @@ const appName = (id, comp) => `m-${id.slice(0, 8)}-${comp}`.toLowerCase().replac
 function devicePanel(d) {
   const prof = d.doc?.spec?.deploymentProfile || {};
   const helm = prof.key === 'margo.org/deployment/helm';
-  const delegated = d.deviceId.includes('/');
+  const delegated = d.workloadTargetId.includes('/');
   return html`${specNote(html`<p>${tr('この構成ではフリート管理ソフトを使いません。デバイスの Margo クライアントが指示書を取りに来て、書かれた部品を順番に自分でインストールし（Compose は podman、Helm はクラスタの helm）、その結果を Deployment Status で報告します。1 つのアプリが失敗しても、ほかのアプリには影響しません。',
       'There is no fleet manager in this mode. The management client on the device fetches this document, installs its components in order itself (Compose through podman, Helm through helm) and reports the outcome with Deployment Status. A failing app does not affect the others.')}</p>`,
       ['desired-state', 'deployment-status'], tr('Margo だけで動かす構成', 'Margo-only mode'))}
     <div class="panel"><dl class="props">
-      <dt>${tr('インストールする側', 'Installed by')}</dt><dd>${delegated ? tr(`ゲートウェイ ${d.clientId} の Margo クライアント（配下の機器 ${d.deviceId}）`, `gateway client ${d.clientId} (child ${d.deviceId})`) : tr(`${d.clientId} の Margo クライアント`, `management client of ${d.clientId}`)}</dd>
+      <dt>${tr('インストールする側', 'Installed by')}</dt><dd>${delegated ? tr(`ゲートウェイ ${d.clientId} の Margo クライアント（配下の機器 ${d.workloadTargetId}）`, `gateway client ${d.clientId} (child ${d.workloadTargetId})`) : tr(`${d.clientId} の Margo クライアント`, `management client of ${d.clientId}`)}</dd>
       <dt>${tr('方式', 'Technology')}</dt><dd>${profileKeyTag(prof.key)}</dd>
       ${(prof.components || []).map((c, i) => html`<dt>${tr(`部品 ${i + 1}`, `Component ${i + 1}`)}: ${c.name}</dt><dd class="small">
         ${helm ? html`helm release <span class="mono">${appName(d.id, c.name)}</span> · namespace <span class="mono">margo-${d.id.slice(0, 8)}</span>`
@@ -247,7 +247,7 @@ function editPanel(d, pkg, refresh) {
   const fromYAML = async () => {
     try {
       const r = await api('/deployments/yaml', { method: 'POST', body: { yaml: edit.yaml, mode: 'parse' } });
-      if (r.request.deviceId !== d.deviceId) toast(tr('デプロイ先は変更できません', 'The target cannot be changed'), tr('metadata.deviceId を書き換えても反映されません', 'metadata.deviceId changes are ignored'), 'warning');
+      if (r.request.workloadTargetId !== d.workloadTargetId) toast(tr('デプロイ先は変更できません', 'The target cannot be changed'), tr('metadata.workloadTargetId を書き換えても反映されません', 'metadata.workloadTargetId changes are ignored'), 'warning');
       edit.version = r.request.version; edit.values = initialValues(pkg.versions[r.request.version].description, r.request.values);
       edit.yamlErrors = null; edit.yamlWarnings = r.warnings; edit.yamlDirty = false; edit.mode = 'form'; edit.key = '';
       state.rerender(); return true;
@@ -279,8 +279,8 @@ function editPanel(d, pkg, refresh) {
 async function remove(d) {
   const active = d.phase === 'active';
   const ok = await confirmBox(active ? tr('デプロイを削除しますか？', 'Remove this deployment?') : tr('記録を消去しますか？', 'Purge this record?'),
-    active ? tr(`${d.doc.metadata.name} を ${d.deviceId} への指示から外します。指示書一覧から消えるので、デバイスがアプリを削除し「削除中 → 削除済み」と報告します。`,
-      `${d.doc.metadata.name} is removed from the desired state of ${d.deviceId}; the client reports removing → removed.`) : '',
+    active ? tr(`${d.doc.metadata.name} を ${d.workloadTargetId} への指示から外します。指示書一覧から消えるので、デバイスがアプリを削除し「削除中 → 削除済み」と報告します。`,
+      `${d.doc.metadata.name} is removed from the desired state of ${d.workloadTargetId}; the client reports removing → removed.`) : '',
     { ok: tr('削除', 'Delete'), danger: true });
   if (!ok) return;
   try {

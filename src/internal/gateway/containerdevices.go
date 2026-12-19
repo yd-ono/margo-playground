@@ -45,6 +45,8 @@ type containerDevice struct {
 	// filled in by the gateway
 	ClientID string `json:"clientId,omitempty"`
 	Phase    string `json:"phase"` // booting | waiting-for-claim | waiting-for-approval | onboarded | stopped
+	// a client record exists for the device (also while its container is stopped)
+	Onboarded bool `json:"onboarded,omitempty"`
 }
 
 func (g *Gateway) readContainerDevices() []*containerDevice {
@@ -77,7 +79,7 @@ func (g *Gateway) apiContainerDevices(w http.ResponseWriter, r *http.Request) er
 		for id, cl := range g.Store.S.Clients {
 			if (cl.ZTP != nil && cl.ZTP.Serial == cd.Serial) || (!g.Standalone() && cl.FlightctlDevice != "" && cl.Labels["margo.org/serial"] == cd.Serial) ||
 				(!g.Standalone() && cl.FlightctlDevice != "" && cd.ClientID == "" && id == cd.Name) {
-				cd.ClientID, cd.Phase = id, "onboarded"
+				cd.ClientID, cd.Phase, cd.Onboarded = id, "onboarded", true
 			}
 		}
 		if cd.Phase == "booting" && !g.Standalone() && cd.State == "running" {

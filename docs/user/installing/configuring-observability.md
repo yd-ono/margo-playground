@@ -51,7 +51,8 @@ flowchart LR
 
 受信では、アプリからの `otlp`（gRPC 4317、HTTP 4318）を受け付けます。
 あわせて、`hostmetrics` で CPU、メモリ、負荷、ファイルシステム、ネットワークを 30 秒ごとに集め、`podman_stats` でコンテナの統計を集めます。
-コンテナの統計は、仕様が Compose のデバイスに求めているものです（[Compose-based Devices](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#compose-based-devices)）。
+ホストのメトリクスは、仕様の本体がすべての配置先に求めているものです（[General](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#general)）。
+コンテナの統計は、Compose のデプロイ技術の仕様が求めているものです（[Compose Platform Observability Requirements](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#compose-platform-observability-requirements)）。
 
 処理では、`resource` で `margo.device.id` 属性を付け、`batch` でまとめます。
 この属性があるので、中央に集めたあとでも、どのデバイスのデータかを見分けられます。
@@ -94,7 +95,7 @@ Kubernetes のデバイスでは、MutatingAdmissionPolicy（chart の `otlp-env
 ## Kubernetes のデバイス
 
 Kubernetes のデバイスでは、ホストの統計だけでなく、クラスタや Pod の状態も集めたくなります。
-そのために用意したのが、Helm chart `platform/charts/margo-otel-k8s` です。デバイス所有者のプラットフォーム部品として、Kubernetes のデバイスに入れます（仕様の要件は [Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes)）。
+そのために用意したのが、Helm chart `platform/charts/margo-otel-k8s` です。デバイス所有者のプラットフォーム部品として、Kubernetes のデバイスに入れます（仕様の要件は [Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements)）。
 
 chart は、レジストリに `oci://192.168.150.1:5050/margo/platform/charts/margo-otel-k8s:0.1.1` として公開されます。
 次の表は、chart が受け取る値の一覧です。

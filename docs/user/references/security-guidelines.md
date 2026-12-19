@@ -60,7 +60,7 @@ flowchart LR
 
 デバイスに届く指示書が途中で書き換えられていないことも確かめます。クライアントは、State Manifest の ETag が本文の digest と一致すること、`manifestVersion` が増えていることを確かめます。YAML とバンドルの digest も照合し、合わなければ採用しません（[Client Validation Rules](https://docs.margo.org/specification/margo-management-interface/desired-state/#client-validation-rules)）。
 
-Compose Archive も検証します。最上位ディレクトリは 1 つだけで、絶対パス、`..`、外を指すリンクは拒否します。setuid などのビットは落とし、合計は 64 MiB までです（[Security Constraints](https://docs.margo.org/specification/applications/application-registry/#security-constraints)）。
+Compose Archive も検証します。最上位ディレクトリは 1 つだけで、絶対パス、`..`、外を指すリンクは拒否します。setuid などのビットは落とし、合計は 64 MiB までです（[Security Constraints](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#security-constraints)）。
 
 ### 運用の守り
 

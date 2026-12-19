@@ -126,7 +126,7 @@ Environment variables are injected so that workloads can send metrics without kn
 
 ## Kubernetes device collector (edge-02)
 
-On Kubernetes devices, the collector is placed inside the cluster. The Helm chart `margo-otel-k8s` installs it into the namespace `margo-observability` (`otelK8sConfig`). What it collects corresponds to [Kubernetes](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes) and [Kubernetes Attributes Processor](https://docs.margo.org/specification/observability/collecting-workload-observability-data/#kubernetes-attributes-processor) in the specification.
+On Kubernetes devices, the collector is placed inside the cluster. The Helm chart `margo-otel-k8s` installs it into the namespace `margo-observability` (`otelK8sConfig`). What it collects corresponds to [Kubernetes Platform Observability Requirements](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-platform-observability-requirements) and [Kubernetes Attributes Processor](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/observability/collecting-workload-observability-data.md#kubernetes-attributes-processor) in the specification.
 
 The configuration is built almost the same way as for the device OTEL collector, with the receivers changed for Kubernetes:
 

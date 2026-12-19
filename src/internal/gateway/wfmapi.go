@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -112,7 +113,7 @@ func (g *Gateway) wfmHandler() http.Handler {
 			if strings.Contains(rec.Header().Get("Content-Type"), "gzip") || rec.Header().Get("Content-Encoding") != "" {
 				resp = fmt.Sprintf("<%d bytes binary>", rec.buf.Len())
 			}
-			g.Events.Add(Event{Channel: "margo-wm", Client: clientID, Method: r.Method, Path: r.URL.Path, Status: rec.status,
+			g.Events.Add(Event{Channel: "margo-wm", Client: clientID, Method: r.Method, Path: r.URL.EscapedPath(), Status: rec.status,
 				Request: trimBody(reqBody, 4000), Response: trimBody([]byte(resp), 4000), Headers: strings.Join(hdr, "\n")})
 		}()
 
@@ -131,17 +132,17 @@ func (g *Gateway) wfmHandler() http.Handler {
 			if cl != nil && cl.Status == "retired" {
 				detail = "The WFM Client relationship has been retired by local policy."
 			}
-			writeProblem(rec, margo.NewProblem("not-authorized", 403, "Not Authorized", detail, r.URL.Path))
+			writeProblem(rec, margo.NewProblem("not-authorized", 403, "Not Authorized", detail, r.URL.EscapedPath()))
 			return
 		}
 		if maint {
-			p := margo.NewProblem("", 503, "Service Unavailable", "The WFM is in a maintenance window.", r.URL.Path)
+			p := margo.NewProblem("", 503, "Service Unavailable", "The WFM is in a maintenance window.", r.URL.EscapedPath())
 			p.RetryAfterSeconds = 30
 			writeProblem(rec, p)
 			return
 		}
 		if ok, wait := g.limiter.Allow(clientID, limit); !ok {
-			p := margo.NewProblem("", 429, "Too Many Requests", "Request rate limit exceeded for this WFM Client.", r.URL.Path)
+			p := margo.NewProblem("", 429, "Too Many Requests", "Request rate limit exceeded for this WFM Client.", r.URL.EscapedPath())
 			p.RetryAfterSeconds = wait
 			writeProblem(rec, p)
 			return
@@ -149,11 +150,18 @@ func (g *Gateway) wfmHandler() http.Handler {
 		ctx := context.WithValue(r.Context(), ctxClient, clientID)
 		r = r.WithContext(ctx)
 		p := r.URL.Path
+		// {workloadTargetId} is one path segment: a child id arrives with each "/"
+		// percent-encoded as %2F and is percent-decoded here (profiles §Route Parameters)
+		ep := r.URL.EscapedPath()
 		switch {
-		case strings.HasPrefix(p, "/api/v1/profile/mapping/"):
-			g.handleMapping(rec, r, clientID, strings.TrimPrefix(p, "/api/v1/profile/mapping/"))
-		case strings.HasPrefix(p, "/api/v1/profile/"):
-			g.handleProfile(rec, r, clientID, strings.TrimPrefix(p, "/api/v1/profile/"))
+		case strings.HasPrefix(ep, "/api/v1/profile/mapping/"):
+			if id, ok := targetSegment(rec, r, strings.TrimPrefix(ep, "/api/v1/profile/mapping/")); ok {
+				g.handleMapping(rec, r, clientID, id)
+			}
+		case strings.HasPrefix(ep, "/api/v1/profile/"):
+			if id, ok := targetSegment(rec, r, strings.TrimPrefix(ep, "/api/v1/profile/")); ok {
+				g.handleProfile(rec, r, clientID, id)
+			}
 		case p == "/api/v1/deployments":
 			g.handleManifest(rec, r, cl.ClientID)
 		case strings.HasPrefix(p, "/api/v1/deployments/") && strings.HasSuffix(p, "/status"):
@@ -171,14 +179,31 @@ func (g *Gateway) wfmHandler() http.Handler {
 }
 
 func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
-	writeProblem(w, margo.NewProblem("", 405, "Method Not Allowed", r.Method+" is not supported here", r.URL.Path))
+	writeProblem(w, margo.NewProblem("", 405, "Method Not Allowed", r.Method+" is not supported here", r.URL.EscapedPath()))
+}
+
+// targetSegment percent-decodes the {workloadTargetId} route parameter. The
+// parameter is a single path segment, so a path that still contains a literal
+// "/" (a child id sent without encoding its separators as %2F) matches no route.
+func targetSegment(w http.ResponseWriter, r *http.Request, seg string) (string, bool) {
+	if seg == "" || strings.Contains(seg, "/") {
+		writeProblem(w, margo.NewProblem("", 404, "Not Found",
+			"no such endpoint: {workloadTargetId} is a single path segment; each \"/\" separator of a child workloadTargetId MUST be percent-encoded as %2F", r.URL.EscapedPath()))
+		return "", false
+	}
+	id, err := url.PathUnescape(seg)
+	if err != nil {
+		writeProblem(w, margo.NewProblem("", 400, "Bad Request", "malformed percent-encoding in the {workloadTargetId} route parameter", r.URL.EscapedPath()))
+		return "", false
+	}
+	return id, true
 }
 
 // --- Profile ----------------------------------------------------------------------
 
 func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, id string) {
-	if !margo.ValidDeviceID(id) {
-		writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "workloadTargetId MUST contain only unreserved characters", r.URL.Path))
+	if !margo.ValidWorkloadTargetID(id) {
+		writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "workloadTargetId MUST contain only unreserved characters", r.URL.EscapedPath()))
 		return
 	}
 	parent := ""
@@ -190,13 +215,13 @@ func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, 
 		body, _ := io.ReadAll(r.Body)
 		prof, kind, ferrs := margo.ParseProfile(body)
 		if kind == "invalid-request" {
-			p := margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.Path)
+			p := margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.EscapedPath())
 			p.Errors = ferrs
 			writeProblem(w, p)
 			return
 		}
 		if kind == "semantic-error" {
-			p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.Path)
+			p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.EscapedPath())
 			p.Errors = ferrs
 			writeProblem(w, p)
 			return
@@ -206,7 +231,7 @@ func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, 
 		if parent != "" {
 			if _, ok := g.Store.S.Targets[TargetKey(client, parent)]; !ok {
 				writeProblem(w, margo.NewProblem("gateway-not-found", 404, "Gateway not found",
-					"No gateway was found for the client for the given child workloadTargetId.", r.URL.Path))
+					"No gateway was found for the client for the given child workloadTargetId.", r.URL.EscapedPath()))
 				return
 			}
 		}
@@ -214,7 +239,7 @@ func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, 
 		now := time.Now()
 		t, exists := g.Store.S.Targets[k]
 		if !exists {
-			t = &TargetRecord{ClientID: client, DeviceID: id, Parent: parent, CreatedAt: now}
+			t = &TargetRecord{ClientID: client, WorkloadTargetID: id, Parent: parent, CreatedAt: now}
 		}
 		// atomic replace of the whole profile document
 		t.Profile = margo.Profile{Characteristics: prof.Characteristics}
@@ -233,12 +258,12 @@ func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, 
 		defer g.Store.Unlock()
 		k := TargetKey(client, id)
 		if _, ok := g.Store.S.Targets[k]; !ok {
-			writeProblem(w, margo.NewProblem("device-not-found", 404, "Device Not Found",
-				"No device with the given deviceId was found for the client.", r.URL.Path))
+			writeProblem(w, margo.NewProblem("workload-target-not-found", 404, "Workload Target Not Found",
+				"No Workload Target with the given workloadTargetId was found for the client.", r.URL.EscapedPath()))
 			return
 		}
 		for tk, t := range g.Store.S.Targets { // remove the target and any children it fronts
-			if tk == k || (t.ClientID == client && strings.HasPrefix(t.DeviceID, id+"/")) {
+			if tk == k || (t.ClientID == client && strings.HasPrefix(t.WorkloadTargetID, id+"/")) {
 				delete(g.Store.S.Targets, tk)
 			}
 		}
@@ -252,15 +277,15 @@ func (g *Gateway) handleProfile(w http.ResponseWriter, r *http.Request, client, 
 // --- Profile mapping (informative intent page) ----------------------------------------
 
 func (g *Gateway) handleMapping(w http.ResponseWriter, r *http.Request, client, id string) {
-	if !margo.ValidDeviceID(id) {
-		writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "invalid workloadTargetId", r.URL.Path))
+	if !margo.ValidWorkloadTargetID(id) {
+		writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "invalid workloadTargetId", r.URL.EscapedPath()))
 		return
 	}
 	g.Store.Lock()
 	defer g.Store.Unlock()
 	t, ok := g.Store.S.Targets[TargetKey(client, id)]
 	if !ok {
-		writeProblem(w, margo.NewProblem("device-not-found", 404, "Device Not Found", "No profile was found for the client for the given workloadTargetId.", r.URL.Path))
+		writeProblem(w, margo.NewProblem("workload-target-not-found", 404, "Workload Target Not Found", "No profile was found for the client for the given workloadTargetId, including its full hierarchy.", r.URL.EscapedPath()))
 		return
 	}
 	switch r.Method {
@@ -268,7 +293,7 @@ func (g *Gateway) handleMapping(w http.ResponseWriter, r *http.Request, client, 
 		body, _ := io.ReadAll(r.Body)
 		var terms map[string]map[string]interface{}
 		if err := json.Unmarshal(body, &terms); err != nil {
-			writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.Path))
+			writeProblem(w, margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.EscapedPath()))
 			return
 		}
 		var errs margo.FieldErrors
@@ -281,7 +306,7 @@ func (g *Gateway) handleMapping(w http.ResponseWriter, r *http.Request, client, 
 			}
 		}
 		if len(errs) > 0 {
-			p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.Path)
+			p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.EscapedPath())
 			p.Errors = errs
 			writeProblem(w, p)
 			return
@@ -296,7 +321,7 @@ func (g *Gateway) handleMapping(w http.ResponseWriter, r *http.Request, client, 
 		}
 	case http.MethodDelete:
 		if t.Mapping == nil {
-			writeProblem(w, margo.NewProblem("device-not-found", 404, "Device Not Found", "No mapping for the given workloadTargetId.", r.URL.Path))
+			writeProblem(w, margo.NewProblem("workload-target-not-found", 404, "Workload Target Not Found", "No mapping for the given workloadTargetId.", r.URL.EscapedPath()))
 			return
 		}
 		t.Mapping = nil
@@ -329,7 +354,7 @@ func (g *Gateway) handleManifest(w http.ResponseWriter, r *http.Request, client 
 	}
 	if !acceptsManifest(r.Header.Get("Accept")) {
 		writeProblem(w, margo.NewProblem("server-cannot-generate-response", 406, "Not Acceptable",
-			"Server cannot generate a response matching the Accept header.", r.URL.Path))
+			"Server cannot generate a response matching the Accept header.", r.URL.EscapedPath()))
 		return
 	}
 	g.Store.Lock()
@@ -371,7 +396,7 @@ func (g *Gateway) handleDeploymentYAML(w http.ResponseWriter, r *http.Request, c
 	}
 	parts := strings.SplitN(rest, "/", 2)
 	notFound := func() {
-		writeProblem(w, margo.NewProblem("deployment-not-found", 404, "Deployment Not Found", "Deployment not found for the given digest.", r.URL.Path))
+		writeProblem(w, margo.NewProblem("deployment-not-found", 404, "Deployment Not Found", "Deployment not found for the given digest.", r.URL.EscapedPath()))
 	}
 	if len(parts) != 2 || !margo.ValidDigest(parts[1]) {
 		notFound()
@@ -440,7 +465,7 @@ func (g *Gateway) handleBundle(w http.ResponseWriter, r *http.Request, client, d
 	g.Store.RUnlock()
 	data, have := g.blobs.Get(digest)
 	if !allowed || !have || margo.Digest(data) != digest {
-		writeProblem(w, margo.NewProblem("invalid-bundle", 404, "Invalid Bundle", "Bundle not found for the given digest.", r.URL.Path))
+		writeProblem(w, margo.NewProblem("invalid-bundle", 404, "Invalid Bundle", "Bundle not found for the given digest.", r.URL.EscapedPath()))
 		return
 	}
 	serveImmutable(w, r, digest, margo.MediaBundleV1, data)
@@ -457,12 +482,12 @@ func (g *Gateway) handleStatus(w http.ResponseWriter, r *http.Request, client, i
 	var s margo.DeploymentStatusManifest
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if err := dec.Decode(&s); err != nil {
-		p := margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.Path)
+		p := margo.NewProblem("invalid-request", 400, "Invalid Request", "Malformed request body.", r.URL.EscapedPath())
 		writeProblem(w, p)
 		return
 	}
 	semantic := func(errs margo.FieldErrors) {
-		p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.Path)
+		p := margo.NewProblem("semantic-error", 422, "Semantic Error", "Request body includes a semantic error.", r.URL.EscapedPath())
 		p.Errors = errs
 		writeProblem(w, p)
 	}
@@ -571,7 +596,7 @@ func (g *Gateway) applyStatusLocked(rec *DeploymentRecord, sp *margo.DeploymentS
 	for _, c := range s.Components {
 		comps = append(comps, c.Name+"="+c.State)
 	}
-	ev := StatusEvent{At: rec.StatusAt, State: s.Status.State, AdoptedManifestVersion: s.AdoptedManifestVersion, DeviceID: s.DeviceID, Components: strings.Join(comps, ", ")}
+	ev := StatusEvent{At: rec.StatusAt, State: s.Status.State, AdoptedManifestVersion: s.AdoptedManifestVersion, WorkloadTargetID: s.WorkloadTargetID, Components: strings.Join(comps, ", ")}
 	if s.Status.Error != nil && s.Status.Error.Code != "" {
 		ev.Error = fmt.Sprintf("[%s] %s (source %s)", s.Status.Error.Code, s.Status.Error.Message, s.Status.Error.Source)
 	}

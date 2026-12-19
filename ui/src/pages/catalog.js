@@ -27,9 +27,9 @@ export const listPage = {
         tr('エッジデバイスに配布できるアプリの一覧です。カードを選ぶと詳しい内容を確認でき、「デプロイ」でデバイスへインストールできます。',
           'Application Packages the management server retrieved from the Margo Application Registry. Open a card to inspect it and deploy it to an edge device.'),
         html`<rh-button variant="secondary" icon="cloud-upload" icon-set="ui" @click=${() => go('#/registry')}>${tr('レジストリから追加', 'Add from registry')}</rh-button>`)}
-      ${specNote(html`<p>${tr('Margo のアプリは、レジストリ（アプリの保管庫）にパッケージとして保管されます。中心となる margo.yaml（Application Description）に、インストール方法（Compose / Helm）、設定項目、動かせるデバイスの条件が書かれています。',
-        'An Application Package is an OCI artifact centred on the Application Description (margo.yaml): deployment profiles (Compose / Helm), parameters, configuration UI and placement constraints.')}</p>`,
-        ['applications/application-package', 'applications/application-registry'])}
+      ${specNote(html`<p>${tr('Margo のアプリは、レジストリ（アプリの保管庫）にパッケージとして保管されます。中心となる margo.yaml（Application Description）に、インストール方法（Compose / Helm）、設定項目、動かせるデバイスの条件が書かれています。Compose や Helm に固有の決まりは、本体とは別の「デプロイ技術の仕様」にまとめられています。',
+        'An Application Package is an OCI artifact centred on the Application Description (margo.yaml): deployment profiles (Compose / Helm), parameters, configuration UI and placement constraints. The rules specific to Compose or Helm live in separate deployment technology specifications.')}</p>`,
+        ['application-description', 'application-registry', 'deployment-technology-specifications'])}
       <div class="panel flat" style="padding:16px 20px">
         <div class="row" style="gap:16px">
           <input type="search" style="max-width:360px" placeholder=${tr('アプリを検索', 'Search applications')} .value=${filter.q} @input=${e => { filter.q = e.target.value; state.rerender(); }} aria-label=${tr('アプリを検索', 'Search')}>
@@ -71,11 +71,11 @@ let selectedVersion = {};
 let descView = 'guide';
 
 const DESC_FIELDS = [
-  ['apiVersion / kind', 'Margo のドキュメント種別（margo.org/v1-alpha1 / ApplicationDescription）', 'Document type'],
+  ['apiVersion', 'アプリケーション記述の形式の版（仕様では v1）', 'Version of the application description format (v1 in the specification)'],
   ['id', 'アプリケーションの一意な ID。ApplicationDeployment の spec.applicationId に入る', 'Unique application id, copied into spec.applicationId'],
   ['metadata', '名前・バージョン・説明・カタログ情報（アイコン、組織、作者、タグ）', 'Name, version, description and catalog info'],
-  ['deploymentProfiles', 'インストール方法ごとの構成（Compose / Helm の部品、動かせるデバイスの条件、拡張）', 'Per-technology profiles: components, placement constraints, extensions'],
-  ['parameters', '部品へ渡す値と、その渡し先（JSON Pointer と対象の部品）', 'Values and where they apply (pointer + components)'],
+  ['deploymentProfiles', 'インストール方法ごとの構成（key がデプロイ技術を示す。部品、動かせるデバイスの条件、拡張）', 'Per-technology profiles: the key names the deployment technology; components, placement constraints, extensions'],
+  ['parameters', '部品へ渡す値と、その渡し先（pointer と対象の部品）。pointer の書き方はデプロイ技術ごとに決まる（Helm は values.yaml の項目、Compose は環境変数名）', 'Values and where they apply (pointer + components). The pointer syntax is defined per deployment technology (Helm: values.yaml path, Compose: environment variable name)'],
   ['configuration', '利用者向けの設定画面（sections / settings）と入力ルール（schema）', 'User-facing settings and validation schema'],
 ];
 
@@ -123,7 +123,7 @@ export const detailPage = {
             </dl></div>
             <div class="panel"><h4>${tr('このアプリのデプロイ', 'Deployments of this app')}</h4>
               ${!deps.length ? html`<p class="small muted">${tr('まだデプロイされていません。', 'Not deployed yet.')}</p>` : deps.map(x => html`<div class="row" style="padding:6px 0;border-bottom:1px solid #eee">
-                <a class="grow" href=${'#/deployments/' + x.id}>${x.doc?.metadata?.name}</a><span class="mono small">${x.deviceId}</span>${stateTag(x.status?.status?.state, { compact: true, noSpec: true })}</div>`)}</div>
+                <a class="grow" href=${'#/deployments/' + x.id}>${x.doc?.metadata?.name}</a><span class="mono small">${x.workloadTargetId}</span>${stateTag(x.status?.status?.state, { compact: true, noSpec: true })}</div>`)}</div>
           </div></div></rh-tab-panel>
 
         <rh-tab slot="tab">${tr('インストール方法（デプロイプロファイル）', 'Deployment profiles')} (${d.deploymentProfiles.length})</rh-tab>
@@ -144,8 +144,8 @@ export const detailPage = {
 
         <rh-tab slot="tab">${tr('設定項目（パラメータ）', 'Parameters')}</rh-tab>
         <rh-tab-panel>
-          ${specNote(html`<p>${tr('parameters は「どの値を、どの部品の、どこ（JSON Pointer）に渡すか」を決めます。そのうち configuration で画面に出すと決めたものだけを利用者が変更でき、入力は schema でチェックされます。',
-            'parameters define which value goes into which component at which JSON Pointer. Only parameters referenced by a configuration setting are user-configurable and validated by the schema.')}</p>`, ['application-description §parameters', '§configuration'])}
+          ${specNote(html`<p>${tr('parameters は「どの値を、どの部品の、どこ（pointer）に渡すか」を決めます。pointer の書き方はデプロイ技術ごとの仕様が決めていて、Helm は values.yaml の項目名、Compose は環境変数名です。そのうち configuration で画面に出すと決めたものだけを利用者が変更でき、入力は schema でチェックされます。',
+            'parameters define which value goes into which component at which pointer. The pointer syntax comes from the deployment technology specification: a values.yaml path for Helm, an environment variable name for Compose. Only parameters referenced by a configuration setting are user-configurable and validated by the schema.')}</p>`, ['application-description §parameters', '§configuration'])}
           <div class="panel" style="padding:0"><table class="simple"><thead><tr><th>${tr('設定項目（パラメータ）', 'Parameter')}</th><th>${tr('既定値', 'Default')}</th><th>${tr('渡し先（場所 → 部品）', 'Targets')}</th><th>${tr('画面の項目 / 入力ルール', 'Setting / schema')}</th></tr></thead><tbody>
           ${Object.entries(d.parameters || {}).map(([n, p]) => {
             const { setting: st, schema: sc } = schemaFor(d, n);
@@ -188,16 +188,16 @@ let previewTimer = null;
 const AD_FIELDS = () => [
   ['id', tr('デプロイの ID。管理サーバーが決めるので入力不要です', 'UUID assigned by the management server')],
   ['metadata.name / namespace', tr('分かりやすい名前と名前空間', 'Human readable name and namespace')],
-  ['metadata.deviceId', tr('デプロイ先。「ゲートウェイ/機器名」で配下の機器を指定、「ゲートウェイ/*」でゲートウェイにおまかせ', 'Workload target; gw/child = directed, gw/* = autonomous')],
-  ['metadata.labels', tr('margo.org/application-version でアプリのバージョンを指定します', 'margo.org/application-version selects the version')],
+  ['metadata.workloadTargetId', tr('デプロイ先（仕様の用語では Workload Target）。能力を報告したときの ID と同じ値です。「ゲートウェイ/機器名」で配下の機器を指定、「ゲートウェイ/*」でゲートウェイにおまかせ', 'Workload Target, exactly as in the profile route; gw/child = directed, gw/* = autonomous')],
+  ['metadata.labels', tr('margo.org/application-version でアプリのバージョンを指定します（この Playground 独自の使い方で、仕様の項目ではありません）', 'margo.org/application-version selects the version (a convention of this Playground, not a specification field)')],
   ['spec.applicationId', tr('margo.yaml に書かれたアプリの id', 'id of the Application Description')],
-  ['spec.deploymentProfile.key', tr('インストール方法（compose / helm）。同じ種類のプロファイルが使われます', 'Deployment technology; selects the profile')],
+  ['spec.deploymentProfile.key', tr('インストール方法（デプロイ技術のキー。margo.org/deployment/compose か margo.org/deployment/helm）。同じ種類のプロファイルが使われます', 'Deployment technology key (margo.org/deployment/compose or margo.org/deployment/helm); selects the profile')],
   ['spec.deploymentProfile.components', tr('margo.yaml をもとに管理サーバーが作り直します（編集しても元に戻ります）', 'Re-derived by the management server from the description')],
   ['spec.parameters.<name>.value', tr('設定値。入力ルールでチェックされ、immutable の項目は後から変更できません', 'Values; validated against the schema')],
   ['spec.parameters.<name>.targets', tr('値の渡し先。margo.yaml をもとに管理サーバーが作り直します', 'Re-derived by the management server')],
 ];
 
-function templateYAML(d, profile, deviceId) {
+function templateYAML(d, profile, workloadTargetId) {
   const params = {};
   for (const [n, p] of Object.entries(d.parameters || {})) {
     const cs = p.targets.map(t => ({ pointer: t.pointer, components: t.components.filter(c => profile.components.some(pc => pc.name === c)) })).filter(t => t.components.length);
@@ -207,7 +207,7 @@ function templateYAML(d, profile, deviceId) {
     params[n] = { value: coerce(d, { [n]: val })[n] ?? val, targets: cs };
   }
   const doc = {
-    metadata: { name: wiz.name || `${d.id}-xxxxxxxx`, namespace: wiz.namespace || 'margo', deviceId: deviceId || '<workload-target-id>',
+    metadata: { name: wiz.name || `${d.id}-xxxxxxxx`, namespace: wiz.namespace || 'margo', workloadTargetId: workloadTargetId || '<workload-target-id>',
       labels: { 'margo.org/application-version': d.metadata.version } },
     spec: { applicationId: d.id, deploymentProfile: { key: profile.key, components: profile.components.map(c => ({ name: c.name, properties: c.properties })) }, parameters: params },
   };
@@ -215,7 +215,7 @@ function templateYAML(d, profile, deviceId) {
 }
 
 function previewRequest(d) {
-  return { repository: wiz.repo, version: wiz.version, profileId: wiz.profileId, deviceId: wiz.target?.deviceId, clientId: wiz.target?.clientId,
+  return { repository: wiz.repo, version: wiz.version, profileId: wiz.profileId, workloadTargetId: wiz.target?.workloadTargetId, clientId: wiz.target?.clientId,
     name: wiz.name, namespace: wiz.namespace, values: coerce(d, wiz.values), force: wiz.force, dryRun: true };
 }
 
@@ -264,7 +264,7 @@ export const deployPage = {
 
     const switchMode = async m => {
       if (m === 'yaml') {
-        wiz.yamlText = wiz.target && wiz.preview.yaml ? wiz.preview.yaml : templateYAML(d, profile, wiz.target?.deviceId);
+        wiz.yamlText = wiz.target && wiz.preview.yaml ? wiz.preview.yaml : templateYAML(d, profile, wiz.target?.workloadTargetId);
         wiz.yamlDirty = false; wiz.yamlErrors = null; wiz.yamlWarnings = []; wiz.canonical = null;
         set('mode', 'yaml');
         return;
@@ -304,8 +304,8 @@ function conflictBanner() {
   const cs = wiz?.target ? (wiz.preview?.conflicts || []) : [];
   if (!cs.length) return nothing;
   return html`<rh-alert state="warning" style="margin:12px 0"><h3 slot="header">${tr('ポートが重なっています', 'Host port conflict')}</h3>
-    ${cs.map(c => html`<p>${tr(`ポート ${c.port}（${c.parameter}）は、${wiz.target.deviceId} で動いている「${c.deployment}」がすでに使っています。このままではデバイスでアプリを起動できません。`,
-      `Port ${c.port} (${c.parameter}) is already used by "${c.deployment}" on ${wiz.target.deviceId}; the app could not start.`)}</p>
+    ${cs.map(c => html`<p>${tr(`ポート ${c.port}（${c.parameter}）は、${wiz.target.workloadTargetId} で動いている「${c.deployment}」がすでに使っています。このままではデバイスでアプリを起動できません。`,
+      `Port ${c.port} (${c.parameter}) is already used by "${c.deployment}" on ${wiz.target.workloadTargetId}; the app could not start.`)}</p>
       <rh-button variant="secondary" @click=${() => { wiz.values[c.parameter] = c.suggested; delete wiz.errors[c.parameter]; state.rerender(); }}>${tr(`空いているポート ${c.suggested} を使う`, `Use free port ${c.suggested}`)}</rh-button>`)}
     <p class="tiny muted">${tr('ポートの重なりは管理サーバーがデプロイ前に確認しています（Margo 仕様の外の、このデモ独自のチェックです）。', 'The management server checks host ports before publishing (a feature of this demo beyond the Margo spec).')}</p></rh-alert>`;
 }
@@ -338,14 +338,14 @@ function formStep(d, profile, targets, evals, set) {
         <div class="tiny muted">${tr(`${p.components.length} コンポーネント · デプロイできる先 ${eligibleCount} 件`, `${p.components.length} component(s) · ${eligibleCount} eligible target(s)`)}</div></div>`;
     })}</div>`;
   if (wiz.step === 1) return html`<h3>${tr('デプロイ先を選ぶ', 'Choose a workload target')}</h3>
-    ${specNote(html`<p>${tr('管理サーバーが、デバイスから報告された能力とアプリの条件を照らし合わせます。インストール方法に対応していて、さらに条件セットのどれか 1 つについて、その中の条件をすべて満たすデバイスにデプロイできます。',
-      'The management server checks the reported device profiles: the technology key must exist, then at least one rule set must have all expressions true.')}</p>`, ['application-description §placementConstraints'])}
+    ${specNote(html`<p>${tr('管理サーバーが、デバイスから報告された能力とアプリの条件を照らし合わせます。インストール方法に対応していて、さらに条件セットのどれか 1 つについて、その中の条件をすべて満たすデバイスにデプロイできます。デプロイ先は、仕様の用語では Workload Target です。',
+      'The management server checks the reported Workload Target profiles: the technology key must exist, then at least one rule set must have all expressions true.')}</p>`, ['application-description §placementConstraints'])}
     ${placementView(profile.placementConstraints)}
     <div style="margin-top:16px">${!targets.length ? html`${tr('能力を報告しているデバイスがありません。先にデバイスを登録してください。', 'No workload target has reported a profile yet.')}` : html`<div class="target-list" role="radiogroup">${targets.map(t => html`
-      <div class="target ${t.eligible || wiz.force ? '' : 'ineligible'}" role="radio" aria-checked=${wiz.target?.deviceId === t.deviceId} tabindex="0"
+      <div class="target ${t.eligible || wiz.force ? '' : 'ineligible'}" role="radio" aria-checked=${wiz.target?.workloadTargetId === t.workloadTargetId} tabindex="0"
         @click=${() => { if (t.eligible || wiz.force) set('target', t); }}>
         <div class="row"><rh-icon set="ui" icon=${t.kind === 'autonomous' ? 'network' : t.kind === 'child' ? 'cubes' : t.kind === 'virtual' ? 'playground' : 'server'}></rh-icon>
-          <b class="mono tname">${t.deviceId}</b><span class="grow"></span>
+          <b class="mono tname">${t.workloadTargetId}</b><span class="grow"></span>
           ${t.eligible ? html`<rh-tag color="green" compact>${tr('デプロイできます', 'eligible')}</rh-tag>` : html`<rh-tag color="red" compact>${tr('条件を満たしていません', 'not eligible')}</rh-tag>`}</div>
         <div class="row" style="margin:6px 0">
           ${t.kind === 'autonomous' ? html`<rh-tag color="purple" compact>${tr('ゲートウェイ · 配下の機器からおまかせで選択', 'gateway · autonomous')}</rh-tag>` : nothing}
@@ -354,7 +354,7 @@ function formStep(d, profile, targets, evals, set) {
           <span class="tiny muted">${tr('クライアント', 'client')} ${t.clientId}</span></div>
         <div class="small muted">${reasonText(t.summary)}</div>
         ${(t.ruleSets || []).map(rs => html`<div style="margin-top:4px">${rs.expressions.map(e => html`<div class="expr ${e.matched ? 'ok' : 'ng'}">${e.expression} <span class="muted">— ${reasonText(e.reason)}</span></div>`)}</div>`)}
-        ${wiz.target?.deviceId === t.deviceId ? conflictBanner() : nothing}
+        ${wiz.target?.workloadTargetId === t.workloadTargetId ? conflictBanner() : nothing}
       </div>`)}</div>`}</div>
     <p><label class="row small"><input type="checkbox" .checked=${wiz.force} @change=${e => set('force', e.target.checked)}>
       ${tr('条件を満たさないデバイスも選べるようにする（デバイス側で拒否される様子を確かめる用）', 'Allow ineligible targets (demonstrates device-side evaluation and failure reporting)')}</label></p>`;
@@ -372,7 +372,7 @@ function formStep(d, profile, targets, evals, set) {
     <dl class="props">
       <dt>${tr('アプリ', 'Application')}</dt><dd>${d.metadata.name} <span class="mono small">(${d.id})</span> ${wiz.version}</dd>
       <dt>${tr('インストール方法', 'Technology')}</dt><dd>${profileKeyTag(profile.key)} ${wiz.profileId}</dd>
-      <dt>${tr('デプロイ先', 'Target')}</dt><dd class="mono">${wiz.target.deviceId} <span class="muted">(client ${wiz.target.clientId})</span></dd>
+      <dt>${tr('デプロイ先', 'Target')}</dt><dd class="mono">${wiz.target.workloadTargetId} <span class="muted">(client ${wiz.target.clientId})</span></dd>
       <dt>${tr('設定項目（パラメータ）', 'Parameters')}</dt><dd>${Object.entries(coerce(d, wiz.values)).map(([k, val]) => html`<span class="kv-chip">${k}=${JSON.stringify(val)}</span>`)}</dd>
       ${wiz.preview.digest ? html`<dt>${tr('ダイジェスト（予定）', 'Digest (preview)')}</dt><dd class="mono small break">${wiz.preview.digest}</dd>` : nothing}
     </dl>
@@ -407,11 +407,11 @@ function yamlMode(d, evals) {
     </div>
     <div class="sticky">
       <div class="panel"><h4>${tr('各項目の意味', 'What each field means')}</h4>
-        <div class="fieldmap">${AD_FIELDS().map(([k, v]) => html`<div><code>${k}</code><span>${v}</span></div>`)}</div></div>
+        <div class="fieldmap">${AD_FIELDS().map(([k, v]) => html`<div><code>${k.split('.').map((s, i) => i ? html`.<wbr>${s}` : s)}</code><span>${v}</span></div>`)}</div></div>
       ${specNote(html`<p>${tr('管理サーバーは書かれた YAML をそのまま配りません。「どこに・どの方法で・どの値で」という意図だけを読み取り、margo.yaml をもとにチェックして整えた指示書を配ります。そのため components や targets を書き換えても、正しい値に戻ります。',
         'The management server never forwards user YAML verbatim: it takes the intent (target, technology, values), validates it against the description and publishes the normalised document.')}</p>`, ['desired-state', 'application-description'])}
       <div class="panel"><h4>${tr('デプロイ先の候補', 'Workload targets')}</h4>
-        ${buildTargets(evals, wiz.profileId).map(t => html`<div class="row small" style="padding:4px 0"><span class="mono grow">${t.deviceId}</span>
+        ${buildTargets(evals, wiz.profileId).map(t => html`<div class="row small" style="padding:4px 0"><span class="mono grow">${t.workloadTargetId}</span>
           ${t.eligible ? html`<rh-tag color="green" compact>${tr('デプロイできます', 'eligible')}</rh-tag>` : html`<rh-tag color="red" compact>${tr('できません', 'no')}</rh-tag>`}</div>`)}</div>
     </div></div>`;
 }
@@ -427,7 +427,7 @@ async function syncFromYAML(d, evals, mode) {
     }
     wiz.profileId = req.profileId; wiz.name = req.name || ''; wiz.namespace = req.namespace || '';
     wiz.values = initialValues(d, req.values || {});
-    wiz.target = buildTargets(evals, req.profileId).find(t => t.deviceId === req.deviceId) || { deviceId: req.deviceId, clientId: req.clientId, eligible: false };
+    wiz.target = buildTargets(evals, req.profileId).find(t => t.workloadTargetId === req.workloadTargetId) || { workloadTargetId: req.workloadTargetId, clientId: req.clientId, eligible: false };
     wiz.yamlErrors = null; wiz.yamlWarnings = r.warnings || []; wiz.yamlDirty = false;
     wiz.canonical = r.deployment ? { yaml: r.deployment.yaml, digest: r.deployment.digest, placement: r.deployment.placement } : null;
     wiz.step = Math.max(wiz.step, 3); wiz.previewKey = '';
@@ -446,7 +446,7 @@ async function submitYAML() {
   wiz.busy = true; state.rerender();
   try {
     const r = await api('/deployments/yaml', { method: 'POST', body: { yaml: wiz.yamlText, mode: 'create', force: wiz.force } });
-    toast(tr('デプロイを開始しました', 'ApplicationDeployment created'), `${r.deployment.id} → ${r.deployment.deviceId}`);
+    toast(tr('デプロイを開始しました', 'ApplicationDeployment created'), `${r.deployment.id} → ${r.deployment.workloadTargetId}`);
     const id = r.deployment.id; wiz = null; go('#/deployments/' + id);
   } catch (e) {
     wiz.busy = false; wiz.yamlErrors = { msg: e.message, fields: e.fields };
@@ -459,13 +459,13 @@ function buildTargets(evals, profileId) {
   for (const t of evals) {
     const r = t.results[profileId] || {};
     if (t.isGateway) {
-      const kids = evals.filter(k => k.clientId === t.clientId && k.parent === t.deviceId);
-      const elig = kids.filter(k => k.results[profileId]?.eligible).map(k => k.deviceId);
-      out.push({ kind: 'autonomous', deviceId: t.deviceId + '/*', clientId: t.clientId, eligible: elig.length > 0,
+      const kids = evals.filter(k => k.clientId === t.clientId && k.parent === t.workloadTargetId);
+      const elig = kids.filter(k => k.results[profileId]?.eligible).map(k => k.workloadTargetId);
+      out.push({ kind: 'autonomous', workloadTargetId: t.workloadTargetId + '/*', clientId: t.clientId, eligible: elig.length > 0,
         summary: elig.length ? tr(`ゲートウェイが条件を満たす機器から選びます: ${elig.join(', ')}`, `the gateway selects among eligible children: ${elig.join(', ')}`) : tr('条件を満たす配下の機器がありません', 'no child satisfies the placement constraints') });
       if (!(t.results[profileId]?.keySupported)) continue;
     }
-    out.push({ kind: t.parent ? 'child' : t.clientId === 'ui-playground' ? 'virtual' : 'device', deviceId: t.deviceId, parent: t.parent, clientId: t.clientId, eligible: !!r.eligible, summary: r.summary, ruleSets: r.ruleSets });
+    out.push({ kind: t.parent ? 'child' : t.clientId === 'ui-playground' ? 'virtual' : 'device', workloadTargetId: t.workloadTargetId, parent: t.parent, clientId: t.clientId, eligible: !!r.eligible, summary: r.summary, ruleSets: r.ruleSets });
   }
   return out;
 }
@@ -474,7 +474,7 @@ async function submit(d) {
   wiz.busy = true; state.rerender();
   try {
     const rec = await api('/deployments', { method: 'POST', body: { ...previewRequest(d), dryRun: false } });
-    toast(tr('デプロイを開始しました', 'ApplicationDeployment created'), `${rec.id} → ${rec.deviceId}`);
+    toast(tr('デプロイを開始しました', 'ApplicationDeployment created'), `${rec.id} → ${rec.workloadTargetId}`);
     wiz = null;
     go('#/deployments/' + rec.id);
   } catch (e) {

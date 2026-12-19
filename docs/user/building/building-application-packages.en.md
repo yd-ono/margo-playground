@@ -31,7 +31,7 @@ flowchart LR
   devc -->|"Fetch components"| rc
 ```
 
-Proceed in the order of the numbers in the diagram. First, push the components (Compose Archives or Helm charts) to the registry ([Compose Component Registry](https://docs.margo.org/specification/applications/application-registry/#compose-component-registry)). Next, push `margo.yaml` and the resources as a package, tagged with `metadata.version` ([Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)).
+Proceed in the order of the numbers in the diagram. First, push the components (Compose Archives or Helm charts) to the registry ([Compose Component Registry](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-component-registry)). Next, push `margo.yaml` and the resources as a package, tagged with `metadata.version` ([Uploading an Application Package](https://docs.margo.org/specification/applications/application-registry/#uploading-an-application-package)).
 
 Then register it in the management server's catalog. The management server fetches the package and validates it ([Retrieving an Application Package](https://docs.margo.org/specification/applications/application-registry/#retrieving-an-application-package)). Finally, deploy it with the UI wizard or the northbound REST API ([Deployments](../references/north-api.en.md#deployments)).
 
@@ -156,7 +156,7 @@ A profile also states the conditions a device must meet to run the application. 
             values: [0.5]
 ```
 
-Each expression consists of four parts: `key`, `property`, `operator`, and `values`. `key` is a key of the device capabilities (Profile), such as `margo.org/resource/cpu`, and `property` is a JSON Pointer into that value. So the second expression reads "`/available` of `margo.org/resource/memory` is at least 0.5 (`GtEq`)". The available keys are listed in [Common Characteristics of Profiles](https://docs.margo.org/specification/margo-management-interface/profiles/#common-characteristics) in the specification.
+Each expression consists of four parts: `key`, `property`, `operator`, and `values`. `key` is a key of the device capabilities (Profile), such as `margo.org/resource/cpu`, and `property` is a JSON Pointer into that value. So the second expression reads "`/available` of `margo.org/resource/memory` is at least 0.5 (`GtEq`)". The available keys are listed in each deployment technology specification ([Compose Profile Characteristics](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-management-interface/compose-profile-characteristics.md), [Helm Profile Characteristics](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-management-interface/helm-profile-characteristics.md)). Both define CPUs, memory, storage, peripherals, and interfaces.
 
 There are rules for combining expressions. The elements of `placementConstraints` (rule sets) are combined with OR, and the `matchExpressions` within a rule set with AND. The example above has only one rule set, so both expressions must be satisfied.
 
@@ -273,15 +273,15 @@ Second, point images at a registry the device can pull from (`${REGISTRY}/...`),
 
 Finally, do not hard-code the OTLP destination into the application. The device owner passes the destination through environment variables (such as `HTTP_OTEL_EXPORTER_OTLP_ENDPOINT`).
 
-Components are published as Compose Archives (a single-layer tar.gz with a directory named after the component at the top level). `margo-gateway push-compose` builds exactly this format. Before extracting, the device verifies the digest and also checks that paths and links are safe ([Compose Archive Structure](https://docs.margo.org/specification/applications/application-registry/#compose-archive-structure), [Security Constraints](https://docs.margo.org/specification/applications/application-registry/#security-constraints)).
+Components are published as Compose Archives (a single-layer tar.gz with a directory named after the component at the top level). `margo-gateway push-compose` builds exactly this format. Before extracting, the device verifies the digest and also checks that paths and links are safe ([Compose Archive Structure](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#compose-archive-structure), [Security Constraints](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-registry.md#security-constraints)).
 
-A component with `wait: true` waits for startup before the next component begins ([Reconciliation and wait Semantics for Compose](https://docs.margo.org/specification/applications/application-registry/#reconciliation-and-wait-semantics-for-compose)). That is why Line Monitor lists the cache, `monitor-db`, first and the dashboard, `monitor-web`, after it.
+A component with `wait: true` waits for startup before the next component begins ([Application Description Property Handling (Compose)](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/applications/application-description.md#application-description-property-handling)). That is why Line Monitor lists the cache, `monitor-db`, first and the dashboard, `monitor-web`, after it.
 
 ## Building a Helm chart
 
 Build Helm charts with Chart API v2. Parameters are received through the values (such as `settings.*`).
 
-Some Helm features are not available on Margo devices. Do not use hooks, `lookup`, or CRDs ([Helm Exceptions](https://docs.margo.org/specification/applications/application-description/#helm-exceptions)). The OTLP variables are injected automatically into Pods in namespaces whose names start with `margo-`, so you do not need to write them in the chart.
+Some Helm features are not available on Margo devices. Do not use hooks, `lookup`, or CRDs ([Special Constraints (Helm)](https://github.com/margo/deployment-specification-helm/blob/pre-draft/README.md#special-constraints)). The OTLP variables are injected automatically into Pods in namespaces whose names start with `margo-`, so you do not need to write them in the chart.
 
 In standalone mode, the device installs the chart as follows. When `wait` is `true`, it also adds `--wait --timeout <timeout>`.
 
@@ -290,7 +290,7 @@ helm upgrade --install m-<first 8 characters of the deployment ID>-<component> o
   -n margo-<first 8 characters of the deployment ID> --create-namespace -f values.json
 ```
 
-For the requirements of devices that use Helm, see [Helm-enabled Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/#helm-enabled-device-requirements) in the specification.
+For the requirements of devices that use Helm, see [Workload Target Requirements Supplemental Material (Helm)](https://github.com/margo/deployment-specification-helm/blob/pre-draft/specification/margo-workload-targets/workload-target-requirements.md) in the specification.
 
 ## Publishing
 

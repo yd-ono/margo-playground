@@ -50,10 +50,6 @@ deploymentProfiles:
             property: /available
             operator: GtEq
             values: [2]
-          - key: margo.org/services
-            property: /otelCollector
-            operator: In
-            values: [true]
   - key: margo.org/deployment/helm
     id: line-monitor-helm
     description: Helm chart (Chart API v2) for Kubernetes-enabled devices with at least 2 CPU cores.

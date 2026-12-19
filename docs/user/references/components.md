@@ -227,7 +227,7 @@ standalone では Margo 管理クライアントがワークロードを入れ�
 
 管理クライアントは、Gateway から指示書を受け取り、ワークロードを入れるデバイス側の担い手です。Quadlet `/etc/containers/systemd/margo-wfm-client.container` として起動し、サービス名は `margo-wfm-client.service` です。
 
-イメージは `192.168.150.1:5050/margo/platform/margo-wfm-client:1.0.0` で、`Pull=newer` を指定します。ホストネットワークを使い、privileged で動きます。ワークロードの導入はクライアント自身がします。Compose は `podman-compose` で、Helm は `helm` で入れます。デバイスの要件は仕様の [Device Requirements](https://docs.margo.org/specification/margo-devices/device-requirements/#compose-enabled-device-requirements) にあります。
+イメージは `192.168.150.1:5050/margo/platform/margo-wfm-client:1.0.0` で、`Pull=newer` を指定します。ホストネットワークを使い、privileged で動きます。ワークロードの導入はクライアント自身がします。Compose は `podman-compose` で、Helm は `helm` で入れます。デバイスの要件は仕様の [Workload Target Requirements](https://github.com/margo/deployment-specification-compose/blob/pre-draft/specification/margo-workload-targets/workload-target-requirements.md) にあります。
 
 クライアントのイメージ（`images/client/Containerfile`）は Fedora minimal 44 をもとにしています。`podman-remote`、`podman-compose`、`kubectl` v1.31.4、`helm` v3.16.4 を含みます。
 

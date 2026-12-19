@@ -65,7 +65,7 @@ sequenceDiagram
     DV->>GW: POST /enroll/v1/svid (present factory certificate)
     GW->>GW: Create the ClientRecord and rebuild the State Manifest
     GW-->>DV: 201 identity certificate (how=zero-touch)
-    DV->>DV: Derive clientId and deviceId from the SPIFFE ID (adoptIdentity)
+    DV->>DV: Derive clientId and workloadTargetId from the SPIFFE ID (adoptIdentity)
     DV->>GW: Workload Management API (mutual TLS with identity certificate), learns its role from client-config
 ```
 
@@ -162,7 +162,7 @@ First, the configuration. `Config.IDevIDCert` / `IDevIDKey` correspond to `idevi
 
 When connecting to the certificate issuing service (`initialTrustClient`), the client presents its factory certificate as the client certificate if it has no valid identity certificate. On the first run, if there is no enrollment token but there is a factory certificate, `enroll` (`identity.go`) sends the certificate signing request without a token.
 
-Once onboarding succeeds, `adoptIdentity` decides the name. If `clientId` is empty, it derives `clientId` and `deviceId` from the SPIFFE ID in the identity certificate. This runs when the configuration is loaded and right after enrollment. Meanwhile, `Run` retries enrollment every 10 seconds while `clientId` is empty (that is, before onboarding) and does not move on to the Workload Management API.
+Once onboarding succeeds, `adoptIdentity` decides the name. If `clientId` is empty, it derives `clientId` and `workloadTargetId` from the SPIFFE ID in the identity certificate. This runs when the configuration is loaded and right after enrollment. Meanwhile, `Run` retries enrollment every 10 seconds while `clientId` is empty (that is, before onboarding) and does not move on to the Workload Management API.
 
 The role is learned in `applyExt`. Because the `role` in the `client-config` extension overrides the role, a zero-touch onboarded device learns its role from the management server.
 
@@ -255,7 +255,7 @@ The fleet screen lets you view devices per site (the `site` label) and configure
 
 `GET /wfm/v1/fleet` (`apiFleet`) returns aggregates per `site` label: the number of devices, the number online (communicated within the last 3 minutes), lines, deployment counts by state, counts per `<app ID>@<version>`, and the number of simulated devices.
 
-`PUT /wfm/v1/fleet/settings` (`apiFleetSettings`) rewrites `pollingIntervalSeconds`, `pollingWindows`, and `downtime` in the `ClientSettings` of devices matching the selector, then calls `kick`. `Adapted()` clients are marked `skipped`. The settings reach devices through the existing `client-config` extension ([Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)).
+`PUT /wfm/v1/fleet/settings` (`apiFleetSettings`) rewrites `pollingIntervalSeconds`, `pollingWindows`, and `downtime` in the `ClientSettings` of devices matching the selector, then calls `kick`. `Adapted()` clients are marked `skipped`. The settings reach devices through the existing `client-config` extension ([Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)).
 
 `PUT /wfm/v1/clients/{id}/labels` (`apiClientLabels`) replaces labels other than `margo.org/` ones. Labels starting with `margo.org/` are set by the management server, so this API does not change them.
 

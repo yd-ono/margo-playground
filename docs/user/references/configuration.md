@@ -113,7 +113,7 @@ standalone モードでは、Gateway がこのファイルを生成し、ブー�
 | キー | 生成される値 | 意味 |
 |---|---|---|
 | `clientId` | `edge-01` など（ゼロタッチ登録の共通イメージでは空） | 管理クライアントの ID。空なら、受け取った身元証明書の SPIFFE ID から決めます |
-| `deviceId` | `clientId` と同じ | 自デバイスの workloadTargetId。空なら `clientId` と同じにします |
+| `workloadTargetId` | `clientId` と同じ | 自デバイスの workloadTargetId。空なら `clientId` と同じにします |
 | `role` | `device` / `gateway` | `gateway` なら see-thru gateway として子デバイスを扱います。拡張エンドポイントの `role` で上書きされます |
 | `wfmUrl` | `https://192.168.150.2:443` | ワークロード管理 API |
 | `discoveryUrl` | `https://192.168.150.1:9443/.well-known/margo` | ディスカバリ文書 |
@@ -157,7 +157,7 @@ standalone モードでは、Gateway がこのファイルを生成し、ブー�
 | `children` | `ChildTarget` の配列 | 役割 `gateway` なら `sensor-a`、`sensor-b` | see-thru gateway の子デバイス |
 | `gatewayHostsWorkloads` | 真偽値 | `false` | see-thru gateway 自身もワークロードを受け入れるか |
 
-`pollingIntervalSeconds`、`pollingWindows`、`downtime` は、仕様の [Extended Device Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime) にあたる設定です。工場の夜間停止のように、デバイスがしばらく管理サーバーと話せない事情を前もって伝えるためのものです。子デバイスの考え方は、仕様の [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) を参照してください。
+`pollingIntervalSeconds`、`pollingWindows`、`downtime` は、仕様の [Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime) にあたる設定です。工場の夜間停止のように、デバイスがしばらく管理サーバーと話せない事情を前もって伝えるためのものです。子デバイスの考え方は、仕様の [See-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) を参照してください。
 
 `ChildTarget` のフィールドは `id`、`vendor`、`model`、`serial`、`cores`、`memoryGiB`、`storageGiB`、`peripherals`、`reachable` です。既定の子デバイスは 2 台あります。`sensor-a` は型番 NS-IO-200 で、2 コア、メモリ 2 GiB、ストレージ 16 GiB、周辺機器としてカメラを持ちます。`sensor-b` は型番 NS-IO-100 で、1 コア、メモリ 1 GiB、ストレージ 8 GiB、周辺機器はありません。
 

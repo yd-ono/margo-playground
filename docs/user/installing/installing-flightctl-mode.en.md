@@ -100,6 +100,15 @@ Now for the real thing. You go through three steps: build, approve and verify.
    When you approve, you specify the management client ID (the device's name within Margo).
    The role is always device, because see-thru gateways are available only in standalone mode.
 
+   The following screen is the "Devices" page with enrollment requests from the three VMs.
+
+   ![The list of pending enrollment requests, with numbers on a request, the client ID, Approve, and Reject](../../images/screens/en/flightctl-enrollment.png)
+
+   - ① An enrollment request that has arrived. It shows the flightctl device name, the time since it arrived, the labels on the request, and the OS and CPU.
+   - ② The client ID. It is filled in with the name the build script gave the device (the label `margo.org/provisioned-name`). You can change it.
+   - ③ "Approve" adds the device to the managed devices.
+   - ④ "Reject" turns the request down.
+
    If you would rather not approve each request by hand, turn on auto-approval in the "Enrollment" panel of "Management server settings".
 
 3. After approving, wait until the device's Profile appears.
@@ -183,8 +192,8 @@ It then reports the deployment as failed with `PLACEMENT_CONSTRAINTS_NOT_SATISFI
 
 The following features assume that a Margo management client is present on the device, so they are not available in flightctl mode.
 
-- [see-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) and the equipment behind them (child workload targets). Deployments to child targets are not passed to flightctl; they are reported as failed.
-- Settings for the polling interval, time windows and downtime ([Extended device downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-device-downtime)). The flightctl agent follows its own update policy.
+- [see-thru gateways](https://docs.margo.org/specification/margo-management-interface/profiles/#see-thru-gateways) and the equipment behind them (child workload targets). No child targets are created, so a new deployment that names a child target is refused with 404. Existing deployments to child targets are not passed to flightctl; they are reported as failed.
+- Settings for the polling interval, time windows and downtime ([Extended Workload Fleet Manager Client Downtime](https://docs.margo.org/specification/margo-management-interface/api-requirements-and-security/#extended-wfm-client-downtime)). The flightctl agent follows its own update policy.
 - Issuing, renewing and switching the acquisition mode of Margo identity certificates for devices, and re-enrollment. These operations return 409.
 
 For details, see [Margo specification requirements and their implementation](../references/spec-compliance.en.md#known-limitations-trade-offs-as-a-demo-environment).

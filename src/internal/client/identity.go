@@ -265,7 +265,7 @@ func writeAtomic(path string, b []byte, mode os.FileMode) error {
 	return os.Rename(tmp, path)
 }
 
-// adoptIdentity fills an empty clientId/deviceId from the current SVID (a
+// adoptIdentity fills an empty clientId/workloadTargetId from the current SVID (a
 // device onboarded zero-touch learns its name from the SPIFFE ID the issuer
 // assigned).
 func adoptIdentity(cfg *Config) {
@@ -282,8 +282,8 @@ func adoptIdentity(cfg *Config) {
 	}
 	if _, _, id, err := spiffe.ParseClientID(chain[0].URIs[0].String()); err == nil {
 		cfg.ClientID = id
-		if cfg.DeviceID == "" {
-			cfg.DeviceID = id
+		if cfg.WorkloadTargetID == "" {
+			cfg.WorkloadTargetID = id
 		}
 	}
 }
