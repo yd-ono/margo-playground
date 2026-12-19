@@ -216,7 +216,7 @@ sequenceDiagram
 
 登録されたデバイスの SPIFFE ID は、通常の登録と同じ `spiffe://margo.demo/margo/wfm/flightctl-wfm/client/<クライアント ID>` です。取得方式は `enrolled` です。
 
-ラベルには、予約のラベルに加えて `margo.org/client-id`、`margo.org/role`、`margo.org/onboarding=zero-touch` が付きます。さらに、メーカー、シリアル番号、登録時刻が、デバイスの記録の `ztp` に残ります。
+ラベルには、予約のラベルに加えて `margo.org/client-id`、`margo.org/role`、`margo.org/onboarding=zero-touch` が付きます。予約のラベルは、最初に登録するときの初期値です。モードの切り替えや入れ直しで同じデバイスがもう一度登録したときは、運用者があとから付けたラベルを残し、予約のラベルでは上書きしません（`margo.org/` で始まるラベルは、そのたびに付け直します）。さらに、メーカー、シリアル番号、登録時刻が、デバイスの記録の `ztp` に残ります。
 
 ### デバイスの状態の移り変わり
 

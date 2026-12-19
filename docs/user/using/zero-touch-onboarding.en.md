@@ -216,7 +216,7 @@ The management server treats a certificate as a factory certificate only if it m
 
 The SPIFFE ID of an onboarded device is `spiffe://margo.demo/margo/wfm/flightctl-wfm/client/<client ID>`, the same as with normal registration. The acquisition mode is `enrolled`.
 
-In addition to the labels from the claim, the device gets `margo.org/client-id`, `margo.org/role`, and `margo.org/onboarding=zero-touch`. The manufacturer, serial number, and onboarding time are also kept in `ztp` in the device's record.
+In addition to the labels from the claim, the device gets `margo.org/client-id`, `margo.org/role`, and `margo.org/onboarding=zero-touch`. The claim's labels are the initial values for the first onboarding. When the same device onboards again after a mode switch or a reinstall, the labels the operator gave it later are kept and are not overwritten by the claim's labels (labels starting with `margo.org/` are set again each time). The manufacturer, serial number, and onboarding time are also kept in `ztp` in the device's record.
 
 ### Device state transitions
 

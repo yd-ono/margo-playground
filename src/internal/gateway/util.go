@@ -139,3 +139,31 @@ func keepOperatorLabels(old, labels map[string]string) map[string]string {
 	}
 	return labels
 }
+
+// registrationLabels returns the labels of a device registered or approved
+// (again): fixed (the margo.org/ labels of this registration) always apply; the
+// labels the operator gave the device before are carried over; initial (the
+// labels written in a zero-touch claim or in the enrollment request) are only
+// the starting point of a device seen for the first time, so they are applied
+// only while the device has no labels of the operator yet. margo.org/ labels
+// in initial (such as margo.org/simulated of a claim) describe the device and
+// always apply, unless fixed sets them.
+func registrationLabels(old, fixed, initial map[string]string) map[string]string {
+	labels := keepOperatorLabels(old, fixed)
+	firstTime := true
+	for k := range old {
+		if !strings.HasPrefix(k, "margo.org/") {
+			firstTime = false
+			break
+		}
+	}
+	for k, v := range initial {
+		if _, set := labels[k]; set {
+			continue
+		}
+		if firstTime || strings.HasPrefix(k, "margo.org/") {
+			labels[k] = v
+		}
+	}
+	return labels
+}

@@ -150,7 +150,7 @@ flowchart TD
 
 When a claim is found, `ztpOnboardLocked` creates the client. Its SPIFFE ID is `spiffe://<TD>/margo/wfm/<WFM_ID>/client/<name>`. The status is set to `status=active`, the role to the claim's role, and the acquisition mode to `enrolled`.
 
-For labels, `margo.org/client-id`, `margo.org/role`, and `margo.org/onboarding=zero-touch` are added to the claim's labels. When the client is newly created, its settings get the role's defaults (`defaultSettings`).
+For labels, `margo.org/client-id`, `margo.org/role`, and `margo.org/onboarding=zero-touch` are added to the claim's labels. The claim's labels are treated as initial values (`registrationLabels`): when the record already has user labels (for example after the device registers again following a mode switch), those are kept and the claim's labels are not used. Auto-approval in flightctl mode works the same way. When the client is newly created, its settings get the role's defaults (`defaultSettings`).
 
 When the same device comes back with its factory certificate (for example, after losing its identity certificate), the identity certificate is reissued to the same client. A name conflict is reported only when the existing client has a SPIFFE ID and its `ZTP` manufacturer and serial number differ.
 

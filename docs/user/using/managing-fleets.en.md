@@ -42,7 +42,7 @@ Let's also place the other features. The update window per site puts the specifi
 
 Both policies and site settings select their targets by device labels. The two most common are `site` (for example, `Osaka`), which stands for the site (factory), and `line` (for example, `test-line` or `line-2`), which stands for the production line.
 
-There are three ways to set labels. Devices onboarded through zero-touch onboarding get the labels decided when they were claimed ([Adding devices with zero-touch onboarding](zero-touch-onboarding.en.md)). For registered devices, you can change `site` and `line` with "Edit" under "Labels" in the device details ([Managing devices](managing-devices.en.md#adding-labels)). With the API, `PUT /wfm/v1/clients/{id}/labels` lets you set labels with any key.
+There are three ways to set labels. Devices onboarded through zero-touch onboarding get the labels decided in the claim when they onboard for the first time; labels you change later do not go back to the claim's values when the device onboards again ([Adding devices with zero-touch onboarding](zero-touch-onboarding.en.md)). For registered devices, you can change `site` and `line` with "Edit" under "Labels" in the device details ([Managing devices](managing-devices.en.md#adding-labels)). With the API, `PUT /wfm/v1/clients/{id}/labels` lets you set labels with any key.
 
 Labels starting with `margo.org/` (`margo.org/role`, `margo.org/onboarding`, `margo.org/simulated`, and so on) are managed by the management server. Users cannot change them.
 

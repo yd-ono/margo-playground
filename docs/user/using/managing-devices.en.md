@@ -72,6 +72,8 @@ In standalone mode, a device whose last contact was within the past 3 minutes is
 
 After a mode switch, devices registered only in the previous mode stay in the list. In flightctl mode, these are devices not enrolled with flightctl (such as edge-03, the zero-touch VM that was shut down), shown as "Not used in this mode (registered in standalone mode)". Such a device is neither a policy target nor a deployment target. Its record and labels are kept, so it works as before when you switch back to the mode it was registered in. To use it in the running mode, register it again in this mode.
 
+The details page of such a device does not show the buttons of operations the running mode cannot carry out: the terminal, retire and reinstate, certificate renewal, polling and downtime, and the child device settings. The switch for exporting observability data cannot be changed either. A note says these are available again in the mode the device was registered in. Editing labels and "Decommission" only change the management server's record, so they remain available. The same applies the other way round (a device registered only in flightctl mode, seen in standalone mode).
+
 If a device has `site` or `line` labels, they are shown on its card. Devices added through zero-touch onboarding carry a "zero-touch" tag.
 
 Simulated devices from the device simulator (label `margo.org/simulated=true`) are so numerous that they are not listed one by one. Instead, their count and the number online per site are summarized on a single card ([Device simulator](managing-fleets.en.md#device-simulator)).

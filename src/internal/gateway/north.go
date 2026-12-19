@@ -572,6 +572,9 @@ type approveReq struct {
 	ClientID string            `json:"clientId"`
 	Role     string            `json:"role"`
 	Labels   map[string]string `json:"labels"`
+	// Initial labels (site, line, ... of a zero-touch claim or of the enrollment
+	// request) are used only for a device that has no labels of the operator yet
+	Initial map[string]string `json:"-"`
 }
 
 func (g *Gateway) apiApprove(w http.ResponseWriter, r *http.Request) error {
@@ -628,6 +631,15 @@ func (g *Gateway) ApproveEnrollment(er string, req approveReq) (*ClientRecord, e
 	if g.Fctl == nil {
 		return nil, &APIError{Status: 409, Msg: "no fleet manager in standalone mode: register the device instead"}
 	}
+	// a device approved again under its name (mode switch, reinstall) keeps the labels the
+	// operator gave it (site, line, ...); the margo.org/ labels describe this enrollment
+	g.Store.RLock()
+	var prev map[string]string
+	if cl := g.Store.S.Clients[req.ClientID]; cl != nil {
+		prev = copyLabels(cl.Labels)
+	}
+	g.Store.RUnlock()
+	labels = registrationLabels(prev, labels, req.Initial)
 	if err := g.Fctl.Approve(er, labels); err != nil {
 		var fe *FctlError
 		if !(errors.As(err, &fe) && fe.Status == 409) {
@@ -651,9 +663,7 @@ func (g *Gateway) ApproveEnrollment(er string, req approveReq) (*ClientRecord, e
 		g.Store.clearTargetsLocked(cl.ClientID) // derived again from the flightctl device
 	}
 	cl.FlightctlDevice = er
-	// a device approved again under its name (mode switch, reinstall) keeps the labels the
-	// operator gave it (site, line, ...); the margo.org/ labels describe this enrollment
-	cl.Labels = keepOperatorLabels(cl.Labels, labels)
+	cl.Labels = registrationLabels(cl.Labels, labels, req.Initial)
 	g.recomputeManifestLocked(cl.ClientID)
 	_ = g.Store.SaveLocked()
 	g.Events.Add(Event{Channel: "gateway", Client: req.ClientID, Summary: fmt.Sprintf("enrollment %s approved; device %s is managed through flightctl (the gateway plays its WFM-client role)", er, cl.ClientID)})
@@ -699,12 +709,10 @@ func (g *Gateway) enrollmentLoop() {
 			erName, _ := md["name"].(string)
 			if serial, _ := labels["margo.org/serial"].(string); serial != "" && claimed[serial] != nil {
 				c := claimed[serial]
-				for k, v := range c.Labels {
-					extra[k] = v
-				}
 				extra["margo.org/onboarding"] = "zero-touch"
 				extra["margo.org/serial"] = serial
-				if _, err := g.ApproveEnrollment(erName, approveReq{ClientID: c.ClientID, Role: c.Role, Labels: extra}); err == nil {
+				// the claim's labels are the initial labels: the operator's win on a device onboarded before
+				if _, err := g.ApproveEnrollment(erName, approveReq{ClientID: c.ClientID, Role: c.Role, Labels: extra, Initial: c.Labels}); err == nil {
 					g.Store.Lock()
 					if cc := g.Store.S.Claims[c.Key]; cc != nil {
 						cc.Status, cc.OnboardedAt = "onboarded", time.Now()
@@ -722,13 +730,17 @@ func (g *Gateway) enrollmentLoop() {
 			if name == "" {
 				continue
 			}
-			for _, k := range []string{"site", "line", "margo.org/serial"} {
+			if v, ok := labels["margo.org/serial"].(string); ok && v != "" {
+				extra["margo.org/serial"] = v
+			}
+			initial := map[string]string{} // written at provisioning: the operator's labels win
+			for _, k := range []string{"site", "line"} {
 				if v, ok := labels[k].(string); ok && v != "" {
-					extra[k] = v
+					initial[k] = v
 				}
 			}
 			role, _ := labels["margo.org/role"].(string)
-			_, _ = g.ApproveEnrollment(erName, approveReq{ClientID: name, Role: role, Labels: extra})
+			_, _ = g.ApproveEnrollment(erName, approveReq{ClientID: name, Role: role, Labels: extra, Initial: initial})
 		}
 	}
 }

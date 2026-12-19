@@ -117,7 +117,7 @@ Fetch the bootstrap script again and run it once more. Each time you fetch the s
 
 The device is registered only in the previous mode. In flightctl mode, for example, a device that was registered in standalone mode and is not enrolled with flightctl (such as edge-03, the zero-touch VM that was shut down) is shown this way.
 
-Such a device is neither a policy target nor a deployment target. Creating a deployment for it returns `409`. Switch back to the mode it was registered in to use it as before. To use it in the running mode, register it again in this mode (in flightctl mode, approve its enrollment request).
+Such a device is neither a policy target nor a deployment target. Creating a deployment for it returns `409`. This is also why its details page shows no buttons for the terminal, retire, or certificate renewal. Switch back to the mode it was registered in to use it as before. To use it in the running mode, register it again in this mode (in flightctl mode, approve its enrollment request).
 
 ### The client log shows 403 not-authorized
 

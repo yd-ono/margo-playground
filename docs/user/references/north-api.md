@@ -181,7 +181,7 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/clients \
 
 `clientId` は必須で、規則は承認のときと同じです。`role` は `gateway` 以外をすべて `device` として扱います。`k8s` は Kubernetes（MicroShift）を持つかどうかで、ラベル `margo.org/k8s` になります。`address` は端末機能で使う保守用アドレスで、省略できます。
 
-クライアントは取得モード `enrolled` で登録します。ラベルは `margo.org/client-id`、`margo.org/role`、`margo.org/k8s` に置き換わり、以前の利用者のラベルは残りません。応答は `200` とクライアントの記録です。
+クライアントは取得モード `enrolled` で登録します。ラベル `margo.org/client-id`、`margo.org/role`、`margo.org/k8s` を付け直します。同じ名前で登録し直したデバイスでは、以前の利用者のラベル（`site`、`line` など）を残します。応答は `200` とクライアントの記録です。
 
 ### GET /wfm/v1/clients/{id}/bootstrap（standalone）
 
@@ -360,7 +360,7 @@ sequenceDiagram
 
 `POST` の `count` は 1 以上で、合計が `max`（10 台）を超えると `422` です。`site` と `line` はラベルの値として使える文字（英数字、`.`、`-`、`_`）だけを受け付けます。`claim: true` なら、シリアル番号をデバイスの名前で受け入れ予約します。ホスト側の仕組みがないときは、`POST` と `DELETE` は `503` を返します。
 
-flightctl モードでは、管理サーバーが 10 秒ごとに flightctl の登録申請を確かめます。申請のラベル `margo.org/serial` が受け入れ予約のシリアル番号と一致すれば、予約の名前とラベルで自動で承認します。
+flightctl モードでは、管理サーバーが 10 秒ごとに flightctl の登録申請を確かめます。申請のラベル `margo.org/serial` が受け入れ予約のシリアル番号と一致すれば、予約の名前とラベルで自動で承認します。予約のラベルと、登録申請のラベル `site`、`line` は初期値です。利用者のラベルがすでにあるデバイス（モードの切り替えで登録し直したものなど）では、利用者のラベルを残します。ゼロタッチ登録（standalone モード）でも同じです。
 
 ### 証明書発行サービスでの登録（参考）
 

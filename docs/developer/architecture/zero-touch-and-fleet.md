@@ -147,7 +147,7 @@ flowchart TD
 
 予約が見つかると、`ztpOnboardLocked` がクライアントを作ります。SPIFFE ID は `spiffe://<TD>/margo/wfm/<WFM_ID>/client/<名前>` です。状態は `status=active`、役割は予約の役割、取得方式は `enrolled` にします。
 
-ラベルには、予約のラベルに `margo.org/client-id`、`margo.org/role`、`margo.org/onboarding=zero-touch` を加えます。新しく作るときは、設定に役割の既定値（`defaultSettings`）を入れます。
+ラベルには、予約のラベルに `margo.org/client-id`、`margo.org/role`、`margo.org/onboarding=zero-touch` を加えます。予約のラベルは初期値として扱い（`registrationLabels`）、記録に利用者のラベルがすでにあるとき（モードの切り替えで登録し直したときなど）は、利用者のラベルを残して予約のラベルを使いません。flightctl モードの自動承認でも同じです。新しく作るときは、設定に役割の既定値（`defaultSettings`）を入れます。
 
 同じデバイスがもう一度出荷時証明書で来たとき（身元証明書を失った場合など）は、同じクライアントに身元証明書を発行し直します。名前の衝突と判定するのは、既存のクライアントが SPIFFE ID を持ち、しかも `ZTP` のメーカーとシリアル番号が違う場合です。
 

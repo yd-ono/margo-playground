@@ -159,13 +159,10 @@ func (g *Gateway) ztpOnboardLocked(peer []*x509.Certificate, from string) (*Clie
 	cl.Role = c.Role
 	cl.FlightctlDevice = ""
 	cl.AcquisitionMode = ModeEnrolled
-	cl.Labels = copyLabels(c.Labels)
-	if cl.Labels == nil {
-		cl.Labels = map[string]string{}
-	}
-	cl.Labels["margo.org/client-id"] = c.ClientID
-	cl.Labels["margo.org/role"] = c.Role
-	cl.Labels["margo.org/onboarding"] = "zero-touch"
+	// the claim's labels are the initial labels of a device onboarded for the first
+	// time; a device onboarding again (mode switch, reinstall) keeps the operator's
+	cl.Labels = registrationLabels(cl.Labels, map[string]string{"margo.org/client-id": c.ClientID,
+		"margo.org/role": c.Role, "margo.org/onboarding": "zero-touch"}, c.Labels)
 	cl.ZTP = &ZTPIdentity{Manufacturer: m.ID, Serial: serial, OnboardedAt: time.Now()}
 	if c.Status != "onboarded" {
 		c.Status, c.OnboardedAt = "onboarded", time.Now()

@@ -154,6 +154,9 @@ export const detailPage = {
     const si = fd?.status?.systemInfo || v?.host || {};
     const virtual = c.role === 'virtual';
     const k8s = c.labels?.['margo.org/k8s'] === 'true';
+    // registered only in the other mode: nothing on the device answers in this mode, so
+    // only the gateway's own record (labels, decommission) can be changed here
+    const other = v?.registeredInOtherMode;
     return html`
       <nav class="breadcrumb"><a href="#/devices">${tr('デバイス', 'Devices')}</a><span class="sep">›</span>${id}</nav>
       ${v?.registeredInOtherMode ? html`<rh-alert state="info"><h3 slot="header">${tr(`このモードでは使えません（${v.registeredInOtherMode} モードで登録）`, `Not used in this mode (registered in ${v.registeredInOtherMode} mode)`)}</h3>
@@ -167,12 +170,13 @@ export const detailPage = {
             ${virtual ? nothing : devStatus(v)}${c.flightctlDevice ? nothing : modeTag(c.acquisitionMode)}</div>
           ${virtual ? nothing : labelEditor(c, id, refresh)}</div>
         <div class="row">
+          ${other ? html`<span class="small muted" style="max-width:340px">${tr(`ターミナル、通信の停止、証明書の更新は、${other} モードに戻すと使えます。`, `Terminal, retire and certificate renewal are available again in ${other} mode.`)}</span>` : html`
           ${virtual ? nothing : html`<rh-button icon="terminal" icon-set="ui" @click=${() => go('#/terminal/' + id)}>${tr('ターミナルを開く', 'Open terminal')}</rh-button>`}
           ${c.status === 'active' ? html`<rh-button variant="secondary" danger @click=${() => act('retire', undefined, tr('通信を停止しました。このデバイスからの要求は「許可されていません（403）」になります', 'Retired: requests now get 403'))}>${tr('通信を停止（retire）', 'Retire')}</rh-button>`
             : html`<rh-button variant="secondary" @click=${() => act('reinstate')}>${tr('通信を再開', 'Reinstate')}</rh-button>`}
-          ${c.flightctlDevice ? nothing : html`<rh-button variant="secondary" @click=${() => act('rotate-svid', undefined, tr('証明書の更新を指示しました', 'Renewal requested'))}>${tr('証明書を更新', 'Renew certificate')}</rh-button>`}
+          ${c.flightctlDevice ? nothing : html`<rh-button variant="secondary" @click=${() => act('rotate-svid', undefined, tr('証明書の更新を指示しました', 'Renewal requested'))}>${tr('証明書を更新', 'Renew certificate')}</rh-button>`}`}
           <rh-button variant="link" danger @click=${async () => {
-            if (await confirmBox(tr('デバイスを廃止しますか？', 'Decommission this device?'), byMode(tr('flightctl からデバイスを削除し、受け入れリストとデプロイの記録も消します。', 'flightctl decommission + remove the relationship and its deployments.'), tr('受け入れリストとデプロイの記録を消します。以後このデバイスからの要求は 403 になります（デバイス上のソフトは deploy/uninstall.sh で削除します）。', 'Removes the relationship and its deployments; the device then gets 403 (remove its software with deploy/uninstall.sh).')), { ok: tr('廃止', 'Decommission'), danger: true })) {
+            if (await confirmBox(tr('デバイスを廃止しますか？', 'Decommission this device?'), other ? tr(`このデバイスの記録（ラベル、デプロイを含む）を消します。${other} モードに戻しても元に戻りません。`, `Removes this device's record, labels and deployments included. Switching back to ${other} mode does not bring it back.`) : byMode(tr('flightctl からデバイスを削除し、受け入れリストとデプロイの記録も消します。', 'flightctl decommission + remove the relationship and its deployments.'), tr('受け入れリストとデプロイの記録を消します。以後このデバイスからの要求は 403 になります（デバイス上のソフトは deploy/uninstall.sh で削除します）。', 'Removes the relationship and its deployments; the device then gets 403 (remove its software with deploy/uninstall.sh).')), { ok: tr('廃止', 'Decommission'), danger: true })) {
               await api('/clients/' + id, { method: 'DELETE' }); go('#/devices');
             }
           }}>${tr('廃止', 'Decommission')}</rh-button></div>
@@ -190,9 +194,9 @@ export const detailPage = {
         <rh-tab slot="tab">${tr('デプロイ', 'Deployments')} (${deps.length})</rh-tab>
         <rh-tab-panel><div class="panel" style="padding:0">${!deps.length ? html`<p class="muted" style="padding:24px">${tr('なし', 'None.')}</p>` : html`<table class="simple"><thead><tr><th>${tr('デプロイメント', 'Deployment')}</th><th>workloadTargetId</th><th>${tr('方式', 'Tech')}</th><th>${tr('状態', 'Status')}</th></tr></thead><tbody>
           ${deps.map(d => html`<tr class="click" @click=${() => go('#/deployments/' + d.id)}><td><b>${d.doc.metadata.name}</b><div class="tiny muted">${d.appId} ${d.version}</div></td><td class="mono">${d.workloadTargetId}</td><td>${profileKeyTag(d.profileKey)}</td><td>${stateTag(d.status?.status?.state, { compact: true })}</td></tr>`)}</tbody></table>`}</div></rh-tab-panel>
-        ${c.flightctlDevice ? nothing : html`<rh-tab slot="tab">${tr('確認の間隔と停止時間', 'Polling & downtime')}</rh-tab>
+        ${c.flightctlDevice || other ? nothing : html`<rh-tab slot="tab">${tr('確認の間隔と停止時間', 'Polling & downtime')}</rh-tab>
         <rh-tab-panel>${settingsPanel(c, id, refresh)}</rh-tab-panel>`}
-        ${c.role === 'gateway' && !c.flightctlDevice ? html`<rh-tab slot="tab">${tr('配下の機器', 'Child devices')}</rh-tab><rh-tab-panel>${childrenPanel(c, id, refresh)}</rh-tab-panel>` : nothing}
+        ${c.role === 'gateway' && !c.flightctlDevice && !other ? html`<rh-tab slot="tab">${tr('配下の機器', 'Child devices')}</rh-tab><rh-tab-panel>${childrenPanel(c, id, refresh)}</rh-tab-panel>` : nothing}
         <rh-tab slot="tab">State Manifest</rh-tab>
         <rh-tab-panel>
           ${specNote(html`<p>${c.flightctlDevice ? tr('このデバイスへの「指示書（あるべき状態）」です。デバイスに Margo クライアントはないので、Margo ゲートウェイがこの内容を flightctl のデバイス設定（アプリ・設定ファイル）に変換して届けます。バージョン（manifestVersion）は、状態報告の「採用したバージョン」として使われます。',
@@ -205,19 +209,20 @@ export const detailPage = {
           <div class="panel"><h4>${tr('指示書のバージョンの履歴', 'manifestVersion history')}</h4><table class="simple"><thead><tr><th>${tr('バージョン', 'Version')}</th><th>${tr('デプロイの数', 'Deployments')}</th><th>ETag</th><th>${tr('公開', 'Published')}</th></tr></thead><tbody>
             ${(c.manifestHistory || []).slice().reverse().slice(0, 30).map(h => html`<tr><td><b>v${h.version}</b></td><td>${h.deployments}</td><td class="mono tiny">${h.etag.slice(0, 22)}…</td><td class="small">${fmtTime(h.at)}</td></tr>`)}</tbody></table></div></div></rh-tab-panel>
         ${c.flightctlDevice ? nothing : html`<rh-tab slot="tab">${tr('証明書', 'Identity')}</rh-tab>
-        <rh-tab-panel>${identityPanel(c, act)}</rh-tab-panel>`}
+        <rh-tab-panel>${identityPanel(c, act, other)}</rh-tab-panel>`}
         ${virtual ? nothing : html`<rh-tab slot="tab">${tr('モニタリング', 'Observability')}</rh-tab>
         <rh-tab-panel><div class="panel"><h4>${tr('モニタリングデータの送信', 'Export observability data')}</h4>
           ${specNote(html`<p>${byMode(tr('デバイスのデータは、最初は外部へ送られません（仕様で決められています）。ここでオンにすると、中央への送信設定が flightctl でデバイスに届きます。',
             'Exporters are never pre-configured on the device. Enabling export adds an OTLP/HTTP exporter, delivered through flightctl.'),
             tr('デバイスのデータは、最初は外部へ送られません（仕様で決められています）。ここでオンにすると、Margo クライアントが管理サーバーから新しい設定を受け取り、デバイスのコレクターに中央への送信設定を入れます。',
             'Exporters are never pre-configured on the device. Enabling export lets the management client receive the new setting and add an OTLP/HTTP exporter to the device collector.'))}</p>`, ['observability'])}
-          <div class="row"><rh-switch id="exp" ?checked=${c.observabilityExport} @change=${e => act('observability', { export: e.target.checked }, tr('コレクターの設定を配布しました', 'Collector configuration delivered'))}></rh-switch>
+          ${other ? html`<p class="small muted">${tr(`このデバイスは ${other} モードで登録したものなので、いまのモードでは設定を届けられません。送信の設定は ${other} モードに戻すと変えられます。`, `This device was registered in ${other} mode, so the running mode cannot deliver the setting. Change it in ${other} mode.`)}</p>` : nothing}
+          <div class="row"><rh-switch id="exp" ?checked=${c.observabilityExport} ?disabled=${!!other} @change=${e => act('observability', { export: e.target.checked }, tr('コレクターの設定を配布しました', 'Collector configuration delivered'))}></rh-switch>
           <label for="exp">${c.observabilityExport ? tr('中央へ送信中', 'Exporting to the central collector') : tr('送信していません', 'Not exporting')}</label></div>
           ${k8s ? html`<p class="small">${tr('MicroShift のデバイスでは、クラスタ内のコレクター（margo-observability）が Kubernetes の状態やイベントも集めます。送るかどうかは、このスイッチに従います。',
             'On MicroShift, an in-cluster collector also gathers cluster, events, kubelet stats and k8s metadata and follows this switch.')}</p>` : nothing}
           <p><a href="#/observability">${tr('→ 届いたデータを見る', '→ View exported metrics')}</a></p></div></rh-tab-panel>
-        ${!isFctl() ? html`<rh-tab slot="tab">${tr('ホスト', 'Host')}</rh-tab>
+        ${other ? nothing : !isFctl() ? html`<rh-tab slot="tab">${tr('ホスト', 'Host')}</rh-tab>
         <rh-tab-panel>${specNote(html`<p>${tr('Margo クライアントが、自分のプロファイルの独自拡張（x-margo-demo-extensions）で報告したホストの情報です。表示のためだけに使い、配置の判定には使いません。',
             'Host facts the management client reports in a vendor extension of its own profile (x-margo-demo-extensions). For display only; never used for placement.')}</p>`, ['specification-extensions'], tr('この情報について', 'About this data'))}
           <div class="panel"><dl class="props">${Object.entries(si).map(([k, x]) => html`<dt>${k}</dt><dd class="small">${String(x)}</dd>`)}
@@ -255,7 +260,7 @@ function targetPanel(t) {
     ${t.mapping ? html`<details><summary class="small">${tr('独自の用語の対応付け', 'Profile mapping')}</summary>${json(t.mapping)}</details>` : nothing}</div>`;
 }
 
-function identityPanel(c, act) {
+function identityPanel(c, act, other) {
   return html`<div class="grid cols-2"><div class="panel"><dl class="props">
     <dt>SPIFFE ID</dt><dd class="mono small">${c.spiffeId}</dd>
     <dt>${tr('受け入れリスト', 'Accepted-client policy')}</dt><dd>${c.status === 'active' ? tr('登録済み', 'listed (explicit entry)') : tr('停止中 — 要求は「許可されていません（403）」', 'retired — 403 not-authorized')}</dd>
@@ -270,7 +275,7 @@ function identityPanel(c, act) {
     <dt>${tr('有効期限', 'Expires')}</dt><dd>${fmtTime(c.svidNotAfter)} <span class="small muted">(${tr('期限の半分で自動更新', 'renewed at half-life')})</span></dd>
     <dt>${tr('持っている CA 一覧', 'Trust bundle held')}</dt><dd>spiffe_sequence ${c.bundleSeqSeen || '—'} <span class="small muted">(${ago(c.bundleFetchedAt)})</span></dd>
     <dt>${tr('最後の通信', 'Last authenticated request')}</dt><dd>${fmtTime(c.lastSeen)}</dd></dl>
-    ${c.role === 'virtual' ? nothing : html`<div class="row" style="margin-top:16px">
+    ${c.role === 'virtual' || other ? nothing : html`<div class="row" style="margin-top:16px">
       <rh-button variant="secondary" @click=${() => act('rotate-svid', undefined, tr('更新を指示しました', 'Renewal requested'))}>${tr('更新を指示', 'Request renewal')}</rh-button>
       ${c.acquisitionMode === 'enrolled'
         ? html`<rh-button variant="secondary" @click=${() => act('reenroll')}>${tr('新しい登録トークンを発行', 'New enrollment authorization')}</rh-button>

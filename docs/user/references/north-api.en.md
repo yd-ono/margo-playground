@@ -181,7 +181,7 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/clients \
 
 `clientId` is required and follows the same rules as for approval. Any `role` other than `gateway` is treated as `device`. `k8s` says whether the device has Kubernetes (MicroShift) and becomes the label `margo.org/k8s`. `address` is the maintenance address used by the terminal feature and is optional.
 
-The client is registered with the acquisition mode `enrolled`. Its labels are replaced with `margo.org/client-id`, `margo.org/role`, and `margo.org/k8s`; earlier user labels are not kept. The response is `200` with the client record.
+The client is registered with the acquisition mode `enrolled`. The labels `margo.org/client-id`, `margo.org/role`, and `margo.org/k8s` are set again. A device registered again under the same name keeps its earlier user labels (`site`, `line`, and so on). The response is `200` with the client record.
 
 ### GET /wfm/v1/clients/{id}/bootstrap (standalone)
 
@@ -360,7 +360,7 @@ The `GET` response is `{"mode", "available", "devices", "max", "status", "pendin
 
 For `POST`, `count` must be at least 1, and `422` is returned when the total would exceed `max` (10 devices). `site` and `line` accept only characters usable in label values (letters, digits, `.`, `-`, `_`). With `claim: true`, the serial numbers are claimed under the devices' names. Without the host-side helper, `POST` and `DELETE` return `503`.
 
-In flightctl mode, the management server checks flightctl's enrollment requests every 10 seconds. When the label `margo.org/serial` of a request matches the serial number of a claim, it approves the request automatically with the claim's name and labels.
+In flightctl mode, the management server checks flightctl's enrollment requests every 10 seconds. When the label `margo.org/serial` of a request matches the serial number of a claim, it approves the request automatically with the claim's name and labels. The claim's labels and the request labels `site` and `line` are initial values: a device that already has user labels (for example one registered again after a mode switch) keeps them. The same applies to zero-touch onboarding in standalone mode.
 
 ### Enrollment at the certificate issuing service (for reference)
 
