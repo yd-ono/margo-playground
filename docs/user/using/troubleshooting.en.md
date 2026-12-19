@@ -113,6 +113,12 @@ First, check the client log on the device ([Things to check first](#things-to-ch
 A common cause is that the enrollment token has already been used. A token can be used only once.
 Fetch the bootstrap script again and run it once more. Each time you fetch the script, a new token is issued.
 
+### A device is shown as "Not used in this mode"
+
+The device is registered only in the previous mode. In flightctl mode, for example, a device that was registered in standalone mode and is not enrolled with flightctl (such as edge-03, the zero-touch VM that was shut down) is shown this way.
+
+Such a device is neither a policy target nor a deployment target. Creating a deployment for it returns `409`. Switch back to the mode it was registered in to use it as before. To use it in the running mode, register it again in this mode (in flightctl mode, approve its enrollment request).
+
 ### The client log shows 403 not-authorized
 
 The device has been removed from the accepted-client policy (retired). The management server refuses requests from devices that are not on the list.

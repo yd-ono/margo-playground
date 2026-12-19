@@ -217,7 +217,7 @@ flowchart TD
 
 create と update は予算と一時停止に縛られますが、delete は縛られません。ラベルが外れたデバイスからは、一時停止中でもすぐにアプリを外します。
 
-図の判断にはいくつか細かい規則があります。対象のデバイス（`fleetDevicesLocked`）は、`status=active` で、役割が `virtual` でなく、`conformance-` と `ui-` で始まらないクライアントです。flightctl モードのクライアント（`Adapted()`）も含みます。
+図の判断にはいくつか細かい規則があります。対象のデバイス（`fleetDevicesLocked`）は、`status=active` で、役割が `virtual` でなく、`conformance-` と `ui-` で始まらないクライアントのうち、いまのモードで登録されているものです。flightctl モードでは flightctl のデバイスを持つクライアント（`Adapted()`）だけ、standalone モードではそれ以外だけを数えます。前のモードでだけ登録したデバイス（`registeredInOtherMode`）は、記録を残したまま対象から外れ、デプロイの作成（`CreateDeployment`）も `409` で断ります。
 
 「同じ」の判定（`valuesSubset`）では、ポリシーの `values` のすべてのキーがデプロイの値と一致するかを見ます。デプロイ側にだけある値は問いません。また `installed` と数えるのは、デプロイの現在のバージョンの状態報告（`statusIsCurrent`、`adoptedManifestVersion > 0`）が `installed` のときだけです。古いバージョンの報告で完了と誤解しないためです。
 

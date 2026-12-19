@@ -220,7 +220,7 @@ flowchart TD
 
 create and update are bound by the budget and the pause flag, but delete is not. When a label is removed from a device, the app is removed right away, even while the policy is paused.
 
-The decisions in the diagram follow a few detailed rules. Target devices (`fleetDevicesLocked`) are clients with `status=active` whose role is not `virtual` and whose ID does not start with `conformance-` or `ui-`. Clients in flightctl mode (`Adapted()`) are included.
+The decisions in the diagram follow a few detailed rules. Target devices (`fleetDevicesLocked`) are clients with `status=active` whose role is not `virtual` and whose ID does not start with `conformance-` or `ui-`, and that are registered in the running mode. In flightctl mode only clients with a flightctl device (`Adapted()`) count; in standalone mode only the others. A device registered only in the previous mode (`registeredInOtherMode`) keeps its record but is left out, and creating a deployment for it (`CreateDeployment`) is refused with `409`.
 
 The "same" check (`valuesSubset`) verifies that every key in the policy's `values` matches the deployment's value. Values that exist only on the deployment side are ignored. Also, a deployment counts as `installed` only when the status report for its current version (`statusIsCurrent`, `adoptedManifestVersion > 0`) is `installed`. This prevents a report about an old version from being mistaken for completion.
 

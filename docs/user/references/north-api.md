@@ -121,7 +121,7 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/catalog \
 
 | メソッド | パス | 目的 | 主な応答 | モード |
 |---|---|---|---|---|
-| `GET` | `/devices` | 管理クライアントの一覧（デプロイ先、設定、身元証明書の期限、ホスト情報、flightctl の状態など） | `200` | 両方 |
+| `GET` | `/devices` | 管理クライアントの一覧（デプロイ先、設定、身元証明書の期限、ホスト情報、flightctl の状態、`registeredInOtherMode` など） | `200` | 両方 |
 | `GET` | `/enrollments` | flightctl の EnrollmentRequest の一覧 | `200`（standalone では常に空配列） | flightctl |
 | `POST` | `/enrollments/{name}/approve` | 登録要求を承認し、受け入れポリシーに追加 | `200`、`422`、`409`（standalone） | flightctl |
 | `POST` | `/enrollments/{name}/reject` | 登録要求を拒否 | `204`、`409`（standalone） | flightctl |
@@ -134,6 +134,8 @@ curl -s -X POST http://127.0.0.1:8480/wfm/v1/catalog \
 | `GET` | `/clients/{id}/console` | デバイスの端末（WebSocket） | `101`、`404`、`409` | 両方（方式が違います） |
 | `PUT` | `/clients/{id}/labels` | 利用者のラベル（`site`、`line` など）を置き換える | `200`、`404` | 両方 |
 | `GET` | `/provisioning/agent-config` | flightctl エージェントの登録設定（YAML） | `200`、`400`、`409`（standalone） | flightctl |
+
+`GET /devices` の `registeredInOtherMode` は、いまのモードに登録されていないデバイスにだけ付き、登録したモード（`standalone` か `flightctl`）を表します。flightctl モードでは flightctl のデバイスがないもの、standalone モードでは flightctl のデバイスしかないものです。このデバイスはポリシーの対象にならず、`POST /evaluate` の結果にも出ません。デプロイを作ろうとすると `409` です。
 
 デバイスを加える流れも、モードで違います。次の図は、それぞれのモードで呼ぶ API の順番を並べたものです。
 

@@ -90,11 +90,36 @@ func (g *Gateway) fleetLoop() {
 	}
 }
 
-// fleetDevices are the real, active devices (not virtual/conformance clients).
+// realDevice: a device of the plant, not a virtual (playground) or conformance client.
+func realDevice(c *ClientRecord) bool {
+	return c.Role != "virtual" && c.Role != "probe" && !isConformanceClient(c.ClientID) && !strings.HasPrefix(c.ClientID, "ui-")
+}
+
+// registeredInOtherMode names the deployment mode a real device was registered in
+// when the running mode does not manage it: in flightctl mode a device known only
+// from standalone mode (no flightctl device, e.g. a zero-touch VM stopped by the
+// mode switch), in standalone mode one known only from flightctl mode. Such a
+// device keeps its record and labels, so it is usable again in its own mode, but
+// it is neither a fleet member nor a deployment target here. "" = usable.
+func (g *Gateway) registeredInOtherMode(c *ClientRecord) string {
+	if c == nil || !realDevice(c) {
+		return ""
+	}
+	switch {
+	case !g.Standalone() && !c.Adapted():
+		return "standalone"
+	case g.Standalone() && c.Adapted():
+		return "flightctl"
+	}
+	return ""
+}
+
+// fleetDevices are the real, active devices (not virtual/conformance clients)
+// that the running mode manages.
 func (g *Gateway) fleetDevicesLocked() []*ClientRecord {
 	var out []*ClientRecord
-	for id, c := range g.Store.S.Clients {
-		if c.Status != "active" || c.Role == "virtual" || isConformanceClient(id) || strings.HasPrefix(id, "ui-") {
+	for _, c := range g.Store.S.Clients {
+		if c.Status != "active" || !realDevice(c) || g.registeredInOtherMode(c) != "" {
 			continue
 		}
 		out = append(out, c)

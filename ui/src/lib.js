@@ -121,10 +121,17 @@ export const isFctl = () => env.mode === 'flightctl';
 export const byMode = (fctl, standalone) => (isFctl() ? fctl : standalone);
 // online: flightctl's view in flightctl mode, recent WM API traffic otherwise
 export function isOnline(d) {
+  if (d?.registeredInOtherMode) return false;
   if (isFctl()) return d?.flightctl?.status === 'Online';
   return !!d?.lastSeen && !d.lastSeen.startsWith('0001') && Date.now() - new Date(d.lastSeen) < 3 * 60 * 1000;
 }
+// a device registered in the other mode: kept (usable again after switching back), not managed here
+export function otherModeStatus(m) {
+  const ja = `このモードでは使えません（${m} モードで登録）`;
+  return html`<span title=${tr('このデバイスは、いまのモードには登録されていません。ポリシーの対象やデプロイ先にはなりません。登録したモードに戻すと、元どおり使えます。', 'This device is not registered in the running mode. It is neither a policy target nor a deployment target; switch back to its mode to use it again.')}><span class="status-dot"></span>${tr(ja, `Not used in this mode (registered in ${m} mode)`)}</span>`;
+}
 export function devStatus(d) {
+  if (d?.registeredInOtherMode) return otherModeStatus(d.registeredInOtherMode);
   if (isFctl()) return fctlStatus(d?.flightctl);
   const seen = d?.lastSeen && !d.lastSeen.startsWith('0001');
   return fctlStatus({ status: isOnline(d) ? 'Online' : seen ? 'Offline' : 'Unknown' });

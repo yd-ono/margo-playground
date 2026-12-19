@@ -51,7 +51,8 @@ export const listPage = {
         return html`<div class="card click" @click=${() => go('#/devices/' + d.clientId)}>
           <div class="head">${osBadge(si, d.role)}<div class="grow" style="min-width:0"><div class="name">${d.clientId}</div>
             <div class="small muted">${si.distroName ? `${si.distroName} ${si.distroVersion || ''}` : d.role === 'virtual' ? tr('API プレイグラウンド', 'API playground') : '—'}</div></div>
-            ${d.role === 'virtual' ? nothing : devStatus(d)}</div>
+            ${d.role === 'virtual' || d.registeredInOtherMode ? nothing : devStatus(d)}</div>
+          ${d.registeredInOtherMode ? html`<div class="small">${devStatus(d)}</div>` : nothing}
           <div class="row">${roleTag(d.role)}${k8s ? html`<rh-tag color="purple" compact>MicroShift</rh-tag>` : nothing}
             ${d.labels?.site ? html`<span class="kv-chip">site=${d.labels.site}</span>` : nothing}${d.labels?.line ? html`<span class="kv-chip">line=${d.labels.line}</span>` : nothing}
             ${d.labels?.['margo.org/onboarding'] === 'zero-touch' ? html`<rh-tag color="cyan" compact>${tr('ゼロタッチ', 'zero-touch')}</rh-tag>` : nothing}
@@ -155,6 +156,9 @@ export const detailPage = {
     const k8s = c.labels?.['margo.org/k8s'] === 'true';
     return html`
       <nav class="breadcrumb"><a href="#/devices">${tr('デバイス', 'Devices')}</a><span class="sep">›</span>${id}</nav>
+      ${v?.registeredInOtherMode ? html`<rh-alert state="info"><h3 slot="header">${tr(`このモードでは使えません（${v.registeredInOtherMode} モードで登録）`, `Not used in this mode (registered in ${v.registeredInOtherMode} mode)`)}</h3>
+        <p>${tr(`このデバイスは ${v.registeredInOtherMode} モードで登録したもので、いまのモードには登録されていません。ポリシーの対象やデプロイ先にはなりません。記録とラベルは残してあるので、${v.registeredInOtherMode} モードに戻すと元どおり使えます。いまのモードで使うには、このモードでデバイスを登録し直してください。`,
+          `This device was registered in ${v.registeredInOtherMode} mode and is not registered in the running mode, so it is neither a policy target nor a deployment target. Its record and labels are kept: switch back to ${v.registeredInOtherMode} mode to use it again, or register it again in this mode.`)}</p></rh-alert>` : nothing}
       <div class="panel" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
         ${osBadge(si, c.role)}
         <div class="grow" style="min-width:280px"><h1 style="margin:0">${id}</h1><div class="mono small muted">${c.flightctlDevice ? html`flightctl device ${c.flightctlDevice.slice(0, 16)}… · ${tr('Margo クライアントの役割はゲートウェイが代行', 'Management-client role played by the gateway')}` : c.spiffeId}</div>

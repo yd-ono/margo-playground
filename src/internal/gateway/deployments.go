@@ -229,6 +229,9 @@ func (g *Gateway) CreateDeployment(req DeploymentRequest) (*DeploymentRecord, er
 	if cl == nil || cl.Status != "active" {
 		return nil, &APIError{Status: 409, Msg: "the WFM client relationship for this target is not active"}
 	}
+	if m := g.registeredInOtherMode(cl); m != "" {
+		return nil, &APIError{Status: 409, Msg: fmt.Sprintf("device %s is registered in %s mode and is not managed in the running mode", cl.ClientID, m)}
+	}
 	var placement margo.PlacementResult
 	if strings.HasSuffix(req.WorkloadTargetID, "/*") {
 		kids := g.childTargets(t.ClientID, t.WorkloadTargetID)

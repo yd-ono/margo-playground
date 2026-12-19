@@ -121,7 +121,7 @@ Which APIs you can use depends clearly on the mode. Standalone mode is the refer
 
 | Method | Path | Purpose | Main responses | Mode |
 |---|---|---|---|---|
-| `GET` | `/devices` | Lists management clients (deployment targets, settings, identity certificate expiry, host information, flightctl status, and so on) | `200` | Both |
+| `GET` | `/devices` | Lists management clients (deployment targets, settings, identity certificate expiry, host information, flightctl status, `registeredInOtherMode`, and so on) | `200` | Both |
 | `GET` | `/enrollments` | Lists flightctl EnrollmentRequests | `200` (always an empty array in standalone) | flightctl |
 | `POST` | `/enrollments/{name}/approve` | Approves an enrollment request and adds it to the accepted-client policy | `200`, `422`, `409` (standalone) | flightctl |
 | `POST` | `/enrollments/{name}/reject` | Rejects an enrollment request | `204`, `409` (standalone) | flightctl |
@@ -134,6 +134,8 @@ Which APIs you can use depends clearly on the mode. Standalone mode is the refer
 | `GET` | `/clients/{id}/console` | The device's terminal (WebSocket) | `101`, `404`, `409` | Both (different mechanisms) |
 | `PUT` | `/clients/{id}/labels` | Replaces user labels (`site`, `line`, and so on) | `200`, `404` | Both |
 | `GET` | `/provisioning/agent-config` | Enrollment configuration for the flightctl agent (YAML) | `200`, `400`, `409` (standalone) | flightctl |
+
+`registeredInOtherMode` in `GET /devices` is set only on a device that is not registered in the running mode, and names the mode it was registered in (`standalone` or `flightctl`). In flightctl mode these are devices without a flightctl device; in standalone mode, devices that only have a flightctl device. Such a device is not a policy target and does not appear in the results of `POST /evaluate`. Creating a deployment for it returns `409`.
 
 How you add a device also differs by mode. The diagram below shows the order of API calls in each mode.
 

@@ -224,7 +224,7 @@ Flightctl mode is a setup that makes existing software (flightctl) conform to th
 
 Policies, labels, per-site health, and deployment patterns work in flightctl mode too, because what a policy creates is an ordinary deployment. Staged rollouts, pause and resume, and raising the version behave the same way.
 
-There is one thing to watch. A device that was registered in standalone mode and is not enrolled with flightctl (such as edge-03, the zero-touch VM that is shut down by the switch) stays in the list as "Unknown". If its labels match, a policy targets it as well, and its deployment stays pending. In a staged rollout that device keeps occupying one slot of the wave. To leave it out, change its labels or decommission the device.
+Only devices registered in the running mode are policy targets. A device that was registered in standalone mode and is not enrolled with flightctl (such as edge-03, the zero-touch VM that is shut down by the switch) is not counted, even if its labels match. No deployment is left pending on it, and it does not occupy a slot of a staged rollout. The list shows it as "Not used in this mode (registered in standalone mode)". Its record and labels are kept, so it becomes a target again when you switch back to standalone mode.
 
 The update window per site, on the other hand, is not available, because there is no Margo client on the devices to honor the window. The device simulator is not available either.
 

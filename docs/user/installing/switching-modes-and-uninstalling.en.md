@@ -86,7 +86,7 @@ Switching from the UI differs from the commands in four ways.
 
 - Images are not rebuilt (`SKIP_BUILD=1`). If you changed the source, build first, for example with `deploy/30-margo.sh --only gateway`.
 - When switching to standalone mode, the zero-touch VM (edge-03) runs its factory software image again. If it was already claimed, it onboards right away.
-- When switching to flightctl mode, the zero-touch VM is shut down, because a VM onboards with its factory certificate only in standalone mode.
+- When switching to flightctl mode, the zero-touch VM is shut down, because a VM onboards with its factory certificate only in standalone mode. The device list then shows it as "Not used in this mode (registered in standalone mode)", and it is neither a policy target nor a deployment target. Its record and labels are kept, so it works as before when you switch back to standalone mode.
 - Container devices are recreated and onboard again under the same name in the new mode. Their claims are kept, so they come back without an operator: with the factory certificate in standalone mode, and by automatic approval of the enrollment request in flightctl mode ([Trying it with container devices](../using/zero-touch-onboarding.en.md#trying-it-with-container-devices)).
 
 `deploy/up.sh` installs this mechanism (`deploy/mode-switch.sh install`). If it is missing, the page tells you so.

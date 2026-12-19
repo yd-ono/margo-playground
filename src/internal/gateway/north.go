@@ -423,7 +423,7 @@ func (g *Gateway) apiEvaluate(w http.ResponseWriter, r *http.Request) error {
 	var out []tr
 	for _, t := range g.Store.S.Targets {
 		cl := g.Store.S.Clients[t.ClientID]
-		if cl == nil || cl.Status != "active" {
+		if cl == nil || cl.Status != "active" || g.registeredInOtherMode(cl) != "" {
 			continue
 		}
 		e := tr{ClientID: t.ClientID, WorkloadTargetID: t.WorkloadTargetID, Parent: t.Parent, Results: map[string]margo.PlacementResult{}}
@@ -465,6 +465,8 @@ type deviceView struct {
 	Fctl       map[string]interface{} `json:"flightctl,omitempty"`
 	Host       map[string]interface{} `json:"host,omitempty"` // reported by the client (profile extension)
 	Address    string                 `json:"address,omitempty"`
+	// the mode the device was registered in when the running mode does not manage it
+	RegisteredIn string `json:"registeredInOtherMode,omitempty"`
 }
 
 func fctlSummary(d map[string]interface{}) map[string]interface{} {
@@ -530,6 +532,7 @@ func (g *Gateway) apiDevices(w http.ResponseWriter, r *http.Request) error {
 		}
 		v.Host = hostInfo(v.Targets, c.ClientID)
 		v.Address = c.Address
+		v.RegisteredIn = g.registeredInOtherMode(c)
 		out = append(out, v)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ClientID < out[j].ClientID })
