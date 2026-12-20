@@ -284,7 +284,7 @@ Remove the claim and claim the device again with another name.
 ### An added container device stays "stopped"
 
 The container device stops right after it is powered on (`sudo podman ps -a` shows `margo-ztp-NN` as `Exited (255)`, with an empty log).
-A container device runs systemd, so each one uses about 15 inotify instances of the host's root user.
+A container device runs systemd, so each one uses about 10 inotify instances of the host's root user (one more for each application it runs). The image turns off the password-prompt watchers and udev, which a container does not use.
 When the limit (`fs.inotify.max_user_instances`, 128 by default) is used up, systemd cannot start.
 For the same reason `margo-container-devices.path`, which receives the add and remove requests of the UI, can go to `failed`.
 

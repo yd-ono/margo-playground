@@ -128,7 +128,7 @@ power_on() { # name
   sleep 3
   if [ "$(state_of "$n")" != running ]; then
     echo "margo-$n stopped right after power-on (state: $(state_of "$n"))." >&2
-    echo "Each container device runs systemd and needs about 15 inotify instances of the host's root user" >&2
+    echo "Each container device runs systemd and needs about 10 inotify instances of the host's root user" >&2
     echo "(fs.inotify.max_user_instances is $(cat /proc/sys/fs/inotify/max_user_instances)). Remove a container device, or ask the host's" >&2
     echo "administrator to raise the limit, then run: deploy/container-devices.sh restore" >&2
     return 1

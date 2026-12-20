@@ -42,11 +42,14 @@ func (g *Gateway) adapterLoop() {
 
 func (g *Gateway) adaptAll() {
 	g.Store.RLock()
-	type pair struct{ id, dev string }
+	type pair struct {
+		id, dev string
+		labels  map[string]string
+	}
 	var ps []pair
 	for id, c := range g.Store.S.Clients {
 		if c.FlightctlDevice != "" {
-			ps = append(ps, pair{id, c.FlightctlDevice})
+			ps = append(ps, pair{id, c.FlightctlDevice, copyLabels(c.Labels)})
 		}
 	}
 	g.Store.RUnlock()
@@ -55,6 +58,7 @@ func (g *Gateway) adaptAll() {
 		if err != nil {
 			continue
 		}
+		g.syncDeviceLabels(p.dev, dev, p.labels)
 		if ls, err := g.Fctl.LastSeen(p.dev); err == nil && ls != "" {
 			if st, ok := dev["status"].(map[string]interface{}); ok {
 				st["lastSeen"] = ls // the "last contact" of an adapted device
@@ -299,4 +303,43 @@ func sameStatus(a, b *margo.DeploymentStatusManifest) bool {
 	aj, _ := json.Marshal(a)
 	bj, _ := json.Marshal(b)
 	return string(aj) == string(bj)
+}
+
+// syncDeviceLabels keeps the labels of a flightctl device equal to the labels
+// the gateway records for the device. flightctl gives an approved device the
+// labels of its enrollment request merged with those of the approval, and
+// labels edited in the gateway later are not flightctl's: without this, a label
+// the operator removed stays on the flightctl device.
+func (g *Gateway) syncDeviceLabels(name string, dev map[string]interface{}, want map[string]string) {
+	md, _ := dev["metadata"].(map[string]interface{})
+	have, _ := md["labels"].(map[string]interface{})
+	if sameLabels(have, want) {
+		return
+	}
+	if want == nil {
+		want = map[string]string{}
+	}
+	if err := g.Fctl.SetDeviceLabels(name, want); err == nil {
+		md["labels"] = toAnyMap(want)
+	}
+}
+
+func sameLabels(have map[string]interface{}, want map[string]string) bool {
+	if len(have) != len(want) {
+		return false
+	}
+	for k, v := range want {
+		if s, ok := have[k].(string); !ok || s != v {
+			return false
+		}
+	}
+	return true
+}
+
+func toAnyMap(m map[string]string) map[string]interface{} {
+	out := make(map[string]interface{}, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }

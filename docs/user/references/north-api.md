@@ -239,6 +239,8 @@ UI の端末画面が使う、ブラウザーとの WebSocket です。クエリ
 
 送ったラベルで、利用者のラベルをすべて置き換えます。送らなかったキーは消えます。`margo.org/` で始まるキーと空のキーは無視し、既存の `margo.org/*` ラベルは残します。応答は `200` と置き換えたあとのラベル全体で、未登録のクライアントは `404` です。
 
+flightctl モードでは、管理サーバーが 10 秒ごとに flightctl のデバイスのラベルを確かめ、管理サーバーの記録と違えば記録に合わせて置き換えます（`PATCH /api/v1/devices/{name}`）。flightctl は、承認したデバイスに登録申請のラベルをそのまま付けるため、管理サーバーで消したラベルが flightctl 側に残ることがあるからです。
+
 ### GET /wfm/v1/provisioning/agent-config（flightctl）
 
 flightctl エージェントに渡す登録設定を作ります。クエリ `name`（必須）、`role`、`k8s=true` を受け取り、`Content-Type: application/yaml` で設定を返します。エッジ VM を作る `deploy/50-edge-vms.sh` が使います。コンテナデバイスを作る `deploy/container-devices.sh` は、さらに `serial`、`site`、`line` を渡します。これらは、登録申請のラベル `margo.org/serial`、`site`、`line` になります。

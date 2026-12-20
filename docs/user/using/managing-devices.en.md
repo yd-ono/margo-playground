@@ -90,6 +90,8 @@ With the API, use `PUT /wfm/v1/clients/{id}/labels` and send a label object in t
 
 Note that the labels you send replace all of the user labels. Any key you do not send is deleted. Labels starting with `margo.org/`, however, are managed by the management server, so they are ignored if you send them and stay as they are. Also note that virtual clients in the API playground have no label editor.
 
+In flightctl mode, the labels you change reach the labels of the flightctl device within about 10 seconds. The management server's records win: a label left only on the flightctl side is removed.
+
 ## Viewing device details
 
 When you open a device, everything about it is shown across several tabs.

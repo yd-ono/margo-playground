@@ -191,6 +191,8 @@ Returns the shell script to run on a registered device. The response has `Conten
 
 Each call issues a new one-time enrollment token and embeds it in the script. The files the script writes on the device are listed in the [configuration reference](configuration.en.md#standalone-mode-created-by-the-bootstrap-script). An unregistered client returns `404`.
 
+In flightctl mode the management server checks the labels of the flightctl devices every 10 seconds and, where they differ from its records, replaces them with the recorded ones (`PATCH /api/v1/devices/{name}`). flightctl gives an approved device the labels of its enrollment request as they are, so a label removed in the management server could otherwise stay on the flightctl side.
+
 ### PUT /wfm/v1/clients/{id}/settings
 
 Overwrites the fields you send in the per-device settings `ClientSettings` (see the [configuration reference](configuration.en.md#clientsettings)).

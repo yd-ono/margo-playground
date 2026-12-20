@@ -157,14 +157,11 @@ func (f *Flightctl) ReplaceDeviceSpec(name string, spec map[string]interface{}) 
 	return f.Do(http.MethodPut, "/devices/"+name, obj, nil)
 }
 
+// SetDeviceLabels replaces the labels of a device, leaving its spec alone
+// (a JSON patch, so a spec written at the same time is not overwritten).
 func (f *Flightctl) SetDeviceLabels(name string, labels map[string]string) error {
-	d, err := f.GetDevice(name)
-	if err != nil {
-		return err
-	}
-	obj := map[string]interface{}{"apiVersion": "flightctl.io/v1beta1", "kind": "Device",
-		"metadata": map[string]interface{}{"name": name, "labels": labels}, "spec": d["spec"]}
-	return f.Do(http.MethodPut, "/devices/"+name, obj, nil)
+	return f.Do(http.MethodPatch, "/devices/"+name,
+		[]map[string]interface{}{{"op": "add", "path": "/metadata/labels", "value": labels}}, nil)
 }
 
 func (f *Flightctl) Decommission(name string) error {

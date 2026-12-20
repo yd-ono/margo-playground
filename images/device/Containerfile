@@ -29,6 +29,12 @@ RUN systemctl disable NetworkManager.service NetworkManager-wait-online.service 
       chronyd.service systemd-tpm2-clear.service fstrim.timer 2>/dev/null; \
     systemctl mask systemd-remount-fs.service systemd-network-generator.service getty@tty1.service \
       dev-hugepages.mount sys-fs-fuse-connections.mount 2>/dev/null; \
+    # every path unit and udev hold an inotify instance of the host's root user, which all the
+    # containers of the host share (fs.inotify.max_user_instances): none is needed in a container
+    systemctl mask systemd-ask-password-console.path systemd-ask-password-wall.path clevis-luks-askpass.path \
+      bootc-status-updated.path lvm-devices-import.path \
+      systemd-udevd.service systemd-udevd-control.socket systemd-udevd-kernel.socket \
+      systemd-udev-trigger.service systemd-udev-settle.service 2>/dev/null; \
     systemctl disable flightctl-agent.service 2>/dev/null; \
     rm -f /etc/resolv.conf; true
 COPY images/device/margo-factory.sh /usr/libexec/margo-factory.sh
